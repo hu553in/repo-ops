@@ -324,6 +324,20 @@
       "web-crawler"
     ]
   },
+  "t3-usage": {
+    "description": "macOS menu bar app that streams live usage limits from a local T3 Code server",
+    "homepage": null,
+    "topics": [
+      "ai-agents",
+      "appkit",
+      "macos",
+      "menu-bar",
+      "rust",
+      "t3-code",
+      "usage-monitoring",
+      "websocket"
+    ]
+  },
   "telekilogram": {
     "description": "Go Telegram bot for RSS/Atom/JSON feed digests and channel summaries",
     "homepage": "https://t.me/hu553in_telekilogram_bot",
