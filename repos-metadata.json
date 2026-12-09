@@ -223,10 +223,10 @@
     "homepage": null,
     "topics": ["alarm-clock", "appkit", "macos", "mcp-server", "menu-bar", "rust"]
   },
-  "obsidian-main": {
-    "description": "Personal Obsidian vault",
+  "notes": {
+    "description": "Personal notes",
     "homepage": null,
-    "topics": ["markdown", "notes", "obsidian", "obsidian-vault"]
+    "topics": ["markdown", "notes"]
   },
   "one-last-chance": {
     "description": "iPhone VPN client for olcRTC, configured through a single subscription URL",
