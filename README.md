@@ -1,4 +1,4 @@
-# Common things
+# Repo ops
 
 [![CI](https://github.com/hu553in/repo-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/hu553in/repo-ops/actions/workflows/ci.yml)
 
