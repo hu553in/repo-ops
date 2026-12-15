@@ -78,7 +78,7 @@ jobs:
           no-cache-filters: ${{ inputs.no_cache_filters }}
           cache-from: type=gha,scope=${{ inputs.file }}
           cache-to: type=gha,scope=${{ inputs.file }},mode=max
-      - uses: hu553in/common-things/.github/actions/verify-docker@main
+      - uses: hu553in/repo-ops/.github/actions/verify-docker@main
         with:
           image-ref: ${{ inputs.image }}@${{ steps.build.outputs.digest }}
           smoke-command: ${{ inputs.smoke_command }}

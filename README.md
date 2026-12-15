@@ -1,6 +1,6 @@
 # Common things
 
-[![CI](https://github.com/hu553in/common-things/actions/workflows/ci.yml/badge.svg)](https://github.com/hu553in/common-things/actions/workflows/ci.yml)
+[![CI](https://github.com/hu553in/repo-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/hu553in/repo-ops/actions/workflows/ci.yml)
 
 Reusable GitHub Actions workflows, composite actions, and maintenance scripts for hu553in
 repositories.
@@ -81,17 +81,16 @@ The dependency submission workflows (`submit-gradle-dependencies.yml`,
 
 Custom workflows can reuse these composite actions after checkout:
 
-- `hu553in/common-things/.github/actions/release-notes@main` generates release notes with
-  Conventional Changelog's `conventionalcommits` preset. Check out the release tag with
-  `fetch-depth: 0`, then pass its `changelog` output to softprops' `body_path`. It includes breaking
-  changes and ignores floating major tags. Additional aliases such as `vnext` or multiple release
-  versions on one commit can make the upstream generator return empty notes; the action fails
-  instead of publishing them.
-- `hu553in/common-things/.github/actions/scan-docker@main` requires an `image-ref` and runs the same
+- `hu553in/repo-ops/.github/actions/release-notes@main` generates release notes with Conventional
+  Changelog's `conventionalcommits` preset. Check out the release tag with `fetch-depth: 0`, then
+  pass its `changelog` output to softprops' `body_path`. It includes breaking changes and ignores
+  floating major tags. Additional aliases such as `vnext` or multiple release versions on one commit
+  can make the upstream generator return empty notes; the action fails instead of publishing them.
+- `hu553in/repo-ops/.github/actions/scan-docker@main` requires an `image-ref` and runs the same
   blocking Trivy scan against a local or published image, using the caller's Trivy configuration.
-- `hu553in/common-things/.github/actions/setup-shfmt@main` installs the pinned shfmt release after
-  Go setup, using the caller's toolchain.
-- `hu553in/common-things/.github/actions/verify-docker@main` requires an `image-ref`, accepts a
+- `hu553in/repo-ops/.github/actions/setup-shfmt@main` installs the pinned shfmt release after Go
+  setup, using the caller's toolchain.
+- `hu553in/repo-ops/.github/actions/verify-docker@main` requires an `image-ref`, accepts a
   `smoke-command` (default: empty), runs the command in the image without network access, frees
   build cache, and runs `scan-docker`.
 
@@ -121,7 +120,7 @@ Exact `vX.Y.Z` tags remain immutable. For `ascii-profile-card`, floating major t
 compatible releases.
 
 ```bash
-REPOS="hu553in/common-things hu553in/personal-website" ./scripts/common-repos-config.sh
+REPOS="hu553in/repo-ops hu553in/personal-website" ./scripts/common-repos-config.sh
 ./scripts/common-repos-metadata.sh
 ./scripts/common-repos-metadata.sh --apply
 ```

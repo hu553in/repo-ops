@@ -52,7 +52,7 @@ jobs:
           go-version: stable
           cache: false
       - if: inputs.shfmt
-        uses: hu553in/common-things/.github/actions/setup-shfmt@main
+        uses: hu553in/repo-ops/.github/actions/setup-shfmt@main
       - run: bun ci
       - if: inputs.playwright
         uses: actions/cache@v6

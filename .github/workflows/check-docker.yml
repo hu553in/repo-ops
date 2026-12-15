@@ -78,7 +78,7 @@ jobs:
           cache-from: type=gha,scope=${{ inputs.file }}
           cache-to: type=gha,scope=${{ inputs.file }},mode=max
       - if: env.BUILD_IMAGE == 'true'
-        uses: hu553in/common-things/.github/actions/verify-docker@main
+        uses: hu553in/repo-ops/.github/actions/verify-docker@main
         with:
           image-ref: local/docker-check:${{ github.sha }}
           smoke-command: ${{ inputs.smoke_command }}

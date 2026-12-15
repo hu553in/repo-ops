@@ -20,7 +20,7 @@
       "typescript"
     ]
   },
-  "common-things": {
+  "repo-ops": {
     "description": "Reusable GitHub Actions workflows and repository maintenance scripts",
     "homepage": null,
     "topics": [
@@ -80,37 +80,6 @@
       "swf",
       "typescript",
       "vercel"
-    ]
-  },
-  "gh-workflow-dashboard": {
-    "description": "Browser-only GitHub Actions workflow dashboard for multiple repositories",
-    "homepage": "https://gh-workflow-dashboard.vercel.app",
-    "topics": [
-      "bun",
-      "client-side",
-      "dashboard",
-      "github-actions",
-      "github-api",
-      "github-workflows",
-      "monitoring",
-      "static-site",
-      "typescript",
-      "vercel",
-      "vite"
-    ]
-  },
-  "gpt-live-speaker": {
-    "description": "Go smart speaker daemon for full-duplex voice conversations with OpenAI GPT-Live",
-    "homepage": null,
-    "topics": [
-      "full-duplex",
-      "golang",
-      "openai",
-      "python",
-      "raspberry-pi",
-      "smart-speaker",
-      "voice-assistant",
-      "wake-word"
     ]
   },
   "grooming-studio": {
@@ -188,22 +157,6 @@
       "widevine"
     ]
   },
-  "m5stick-ai-usage": {
-    "description": "Codex and Claude usage-limit monitor for M5StickC Plus2 with a local Mac bridge",
-    "homepage": null,
-    "topics": [
-      "ai-agents",
-      "claude",
-      "codex",
-      "cpp",
-      "esp32",
-      "m5stickc",
-      "macos",
-      "platformio",
-      "python",
-      "usage-monitoring"
-    ]
-  },
   "na-omsk-bot": {
     "description": "Kotlin Telegram bot for Omsk Narcotics Anonymous group resources",
     "homepage": null,
@@ -227,23 +180,6 @@
     "description": "Personal notes",
     "homepage": null,
     "topics": ["markdown", "notes"]
-  },
-  "one-last-chance": {
-    "description": "iPhone VPN client for olcRTC, configured through a single subscription URL",
-    "homepage": null,
-    "topics": [
-      "bun",
-      "expo",
-      "golang",
-      "ios",
-      "iphone",
-      "network-extension",
-      "olcrtc",
-      "react-native",
-      "swift",
-      "typescript",
-      "vpn"
-    ]
   },
   "personal-website": {
     "description": "Personal website for Ruslan Khasanshin",
@@ -355,25 +291,6 @@
       "summarization",
       "telegram-bot",
       "telegram-channel"
-    ]
-  },
-  "tempstream": {
-    "description": "Go service for temporary HLS live-stream access links managed from Telegram",
-    "homepage": null,
-    "topics": [
-      "access-control",
-      "caddy",
-      "docker",
-      "docker-compose",
-      "golang",
-      "hls",
-      "live-streaming",
-      "mediamtx",
-      "rtmp",
-      "self-hosted",
-      "telegram-bot",
-      "temporary-links",
-      "video-streaming"
     ]
   },
   "tizen-tool": {

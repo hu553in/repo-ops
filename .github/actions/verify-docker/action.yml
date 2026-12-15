@@ -34,6 +34,6 @@ runs:
           -ec "$SMOKE_COMMAND"
     - shell: bash
       run: docker buildx prune --all --force
-    - uses: hu553in/common-things/.github/actions/scan-docker@main
+    - uses: hu553in/repo-ops/.github/actions/scan-docker@main
       with:
         image-ref: ${{ inputs.image-ref }}
