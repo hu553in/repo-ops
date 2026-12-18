@@ -142,20 +142,10 @@
       "vpn"
     ]
   },
-  "kinescope-io-loader": {
-    "description": "pywebview desktop app for downloading Kinescope HLS/DASH exports",
+  "kinescope-downloader": {
+    "description": "Command-line tool for downloading Kinescope videos from a page source, HAR capture or page URL",
     "homepage": null,
-    "topics": [
-      "desktop-app",
-      "drm",
-      "hls",
-      "kinescope",
-      "mpeg-dash",
-      "python",
-      "pywebview",
-      "video-downloader",
-      "widevine"
-    ]
+    "topics": ["cli", "drm", "har", "hls", "kinescope", "python", "video-downloader", "widevine"]
   },
   "na-omsk-bot": {
     "description": "Kotlin Telegram bot for Omsk Narcotics Anonymous group resources",
