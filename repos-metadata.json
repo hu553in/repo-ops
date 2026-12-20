@@ -20,18 +20,6 @@
       "typescript"
     ]
   },
-  "repo-ops": {
-    "description": "Reusable GitHub Actions workflows and repository maintenance scripts",
-    "homepage": null,
-    "topics": [
-      "automation",
-      "dependabot",
-      "developer-tools",
-      "github-actions",
-      "repository-management",
-      "shell"
-    ]
-  },
   "confluence-share": {
     "description": "Public links with optional password protection for individual Confluence Data Center pages",
     "homepage": null,
@@ -100,9 +88,9 @@
     ]
   },
   "homebrew-tap": {
-    "description": "Personal Homebrew tap for formulae and casks",
+    "description": "Personal Homebrew tap for casks",
     "homepage": null,
-    "topics": ["homebrew", "homebrew-cask", "homebrew-formula", "homebrew-tap"]
+    "topics": ["homebrew", "homebrew-cask", "homebrew-tap"]
   },
   "hu553in": {
     "description": "GitHub profile README for Ruslan Khasanshin",
@@ -184,6 +172,11 @@
       "vinext",
       "website"
     ]
+  },
+  "repo-ops": {
+    "description": "Reusable GitHub Actions workflow, composite actions, and maintenance scripts",
+    "homepage": null,
+    "topics": ["automation", "developer-tools", "github-actions", "repository-management", "shell"]
   },
   "single-deployment": {
     "description": "Ansible and Komodo configuration for personal Docker hosts",
@@ -327,7 +320,6 @@
       "bun",
       "creator-platform",
       "drizzle-orm",
-      "minio",
       "nextjs",
       "object-storage",
       "postgresql",

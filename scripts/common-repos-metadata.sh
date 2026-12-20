@@ -8,16 +8,14 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 METADATA_FILE="${METADATA_FILE:-$REPO_ROOT/repos-metadata.json}"
 RESERVE_FILE="${RESERVE_FILE:-$REPO_ROOT/reserve-repos.json}"
-apply=false
 validate_only=false
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") [--apply | --validate-only]
+Usage: $(basename "$0") [--validate-only]
 
-Check GitHub repository metadata against $METADATA_FILE.
+Synchronize GitHub repository metadata against $METADATA_FILE.
 Reserve repositories listed in $RESERVE_FILE must have empty metadata.
-Use --apply to update descriptions, homepages, and topics.
 Use --validate-only to check the local manifests without accessing GitHub.
 EOF
 }
@@ -40,23 +38,28 @@ repo_metadata() {
     }'
 }
 
-case "${1:-}" in
-"") ;;
---apply) apply=true ;;
---validate-only) validate_only=true ;;
--h | --help)
-  usage
-  exit 0
-  ;;
-*)
-  usage >&2
-  exit 2
-  ;;
-esac
-
-if (($# > 1)); then
-  usage >&2
-  exit 2
+if (($# > 0)); then
+  case "$1" in
+  --validate-only)
+    if (($# > 1)); then
+      usage >&2
+      exit 2
+    fi
+    validate_only=true
+    ;;
+  -h | --help)
+    if (($# > 1)); then
+      usage >&2
+      exit 2
+    fi
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+  esac
 fi
 
 required_commands=(jq)
@@ -124,11 +127,14 @@ trap 'rm -rf "$temporary_directory"' EXIT
 gh repo list "$USER_OWNER" \
   --limit "$REPO_LIMIT" \
   --source \
-  --json name,description,homepageUrl,repositoryTopics |
+  --json name,description,homepageUrl,repositoryTopics,isArchived |
   jq 'map({key: .name, value: {
-    description: (.description // ""),
-    homepage: (if .homepageUrl == "" then null else .homepageUrl end),
-    topics: ((.repositoryTopics // []) | map(.name) | sort)
+    archived: (.isArchived // false),
+    metadata: {
+      description: (.description // ""),
+      homepage: (if .homepageUrl == "" then null else .homepageUrl end),
+      topics: ((.repositoryTopics // []) | map(.name) | sort)
+    }
   }}) | from_entries' >"$temporary_directory/github-metadata.json"
 jq -r 'keys[]' "$temporary_directory/github-metadata.json" | LC_ALL=C sort >"$temporary_directory/github-repos"
 
@@ -141,25 +147,22 @@ if ! cmp -s "$temporary_directory/manifest-repos" "$temporary_directory/github-r
   exit 1
 fi
 
-drift=false
 updated=0
 
 while read -r repo; do
   expected="$(jq -S -c --arg repo "$repo" --slurpfile reserve "$RESERVE_FILE" '
     if $reserve[0] | index($repo) then {description: "", homepage: null, topics: []} else .[$repo] end
   ' "$METADATA_FILE")"
-  actual="$(jq -S -c --arg repo "$repo" '.[$repo]' "$temporary_directory/github-metadata.json")"
+  actual="$(jq -S -c --arg repo "$repo" '.[$repo].metadata' "$temporary_directory/github-metadata.json")"
 
   if [[ "$actual" == "$expected" ]]; then
     continue
   fi
 
-  if [[ "$apply" == "false" ]]; then
-    drift=true
-    echo "Metadata drift: $USER_OWNER/$repo" >&2
-    jq -n --argjson expected "$expected" --argjson actual "$actual" \
-      '{expected: $expected, actual: $actual}' >&2
-    continue
+  archived="$(jq -r --arg repo "$repo" '.[$repo].archived' "$temporary_directory/github-metadata.json")"
+  if [[ "$archived" == "true" ]]; then
+    echo "Cannot update metadata on archived repository: $USER_OWNER/$repo" >&2
+    exit 1
   fi
 
   description="$(jq -r '.description' <<<"$expected")"
@@ -185,12 +188,4 @@ while read -r repo; do
   echo "Updated: $USER_OWNER/$repo"
 done <"$temporary_directory/manifest-repos"
 
-if [[ "$drift" == "true" ]]; then
-  exit 1
-fi
-
-if [[ "$apply" == "true" ]]; then
-  echo "Repository metadata is synchronized; updated $updated repositories."
-else
-  echo "Repository metadata matches $METADATA_FILE and $RESERVE_FILE."
-fi
+echo "Repository metadata is synchronized; updated $updated repositories."

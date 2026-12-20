@@ -21,19 +21,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Tag checkout for the release notes smoke test
-        run: git tag v0.0.0-ci
+      - run: git tag v0.0.0-ci
       - id: release-notes
         uses: ./.github/actions/release-notes
+        with:
+          tag: v0.0.0-ci
       - env:
           CHANGELOG: ${{ steps.release-notes.outputs.changelog }}
         run: grep --fixed-strings --quiet '## [0.0.0-ci](' "$CHANGELOG"
-      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/setup-tools
         with:
-          go-version: stable
-          cache: false
-      - uses: ./.github/actions/setup-shfmt
-      - env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: make check
+          lefthook: 'true'
+          shfmt: 'true'
+      - run: make check

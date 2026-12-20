@@ -2,163 +2,128 @@
 
 [![CI](https://github.com/hu553in/repo-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/hu553in/repo-ops/actions/workflows/ci.yml)
 
-Reusable GitHub Actions workflows, composite actions, and maintenance scripts for hu553in
+Reusable GitHub Actions workflow, composite actions, and maintenance scripts for hu553in
 repositories.
 
-## Reusable workflows and actions
+## Reusable workflow
 
-Reusable workflows under `.github/workflows/` provide Bun, Go, Python, Gradle, and Docker checks,
-Gradle and Maven dependency submission, and Docker build, publish, and attestation jobs. Project CI
-workflows call them directly from `main`. All of them accept `runs_on` to select a runner (default:
-`ubuntu-latest`). Bun, Go, Python, and Gradle check steps receive `GITHUB_TOKEN` so tools that
-download from GitHub are not rate limited.
+`.github/workflows/publish-docker.yml` builds, verifies, pushes, and optionally attests a GHCR
+Docker image. Calling workflows invoke it directly from `main`.
 
-The Docker check workflow (`check-docker.yml`) runs Hadolint, BuildKit validation, an image build,
-and a blocking Trivy scan by default. The default branch and tags skip the build and scan because
-publishing repeats them. Set `build_default_branch: true` for an image that is not published. Set
-`build: false` when CI cannot build the image on any ref; Hadolint and BuildKit validation still
-run.
+- Required input: `image` (an image name without a tag).
+- Required caller permissions: `attestations: write`, `contents: read`, `id-token: write`, and
+  `packages: write` (GitHub checks declared job permissions statically, so all four are required
+  even when `attest: false`).
+- Optional inputs: `file` (default: `Dockerfile`), `no-cache-filters` (default: empty),
+  `smoke-command` (default: empty), `smoke-seccomp-profile` (default: empty), and `attest` (default:
+  `true`).
+- Output: `digest` of the pushed image.
 
-The publish workflows (`build-publish-docker.yml`, `build-publish-attest-docker.yml`) require
-`image`, a name without a tag, and output the pushed `digest`. They push the `sha-*` tag first and
-update `latest` on the default branch only after the scan passes, without rebuilding the image or
-replacing its digest.
-
-The attest workflow (`attest-docker.yml`) requires `image` and `digest` and attests that digest.
-`build-publish-attest-docker.yml` runs it after publishing.
+The `publish` job builds the image locally first, runs `verify-docker` with `prune-cache: 'false'`
+so BuildKit retains the scanned layers, and pushes to GHCR only after smoke tests and the Trivy scan
+pass. After pushing, it pulls the pushed digest and verifies that its layers match the verified
+local build before tagging `latest` or attesting. On the default branch it tags `latest` to the
+pushed digest with `docker buildx imagetools create` without rebuilding. Set `attest: false` for
+private repositories where GitHub artifact attestations are unavailable.
 
 SHA tags identify the source commit and may be replaced by rerunning a build. Pin the image digest
 (`@sha256:...`) for an immutable deployment.
 
-Set `context` (default: `.`) and `file` (default: `Dockerfile`) to choose what to build, and
-`build_args` to pass newline-separated Docker build arguments (default: empty). Pass the same values
-to both check and publish workflows.
+Set `smoke-command` to run a command inside the image before scanning, for example
+`/app/.venv/bin/python --version`. It executes with the image's default user through `/bin/sh -ec`
+and `--network none`. If the command needs a seccomp profile, pass its relative path in the caller
+checkout as `smoke-seccomp-profile`.
 
-Set `smoke_command` to check the image before scanning it (default: empty), for example
-`/app/.venv/bin/python --version`. It runs with the image's default user through `/bin/sh -ec`, with
-network access disabled. Pass the command to both check and publish workflows. The Docker check
-workflow runs it whenever it builds the image; publish workflows run it against the built digest
-before updating `latest`. Use a YAML anchor to keep both commands identical.
+Set `no-cache-filters` to a comma-separated list of Docker stages to rebuild without cached layers,
+such as `runner`, so runtime OS packages refresh on each build.
 
-If the smoke command needs a seccomp profile, pass its relative path in the caller checkout as
-`smoke_seccomp_profile` to both workflows. By default Docker uses its standard profile.
+Keep `concurrency` in the calling workflow so reusable workflows do not cancel their parent run.
 
-Set `no_cache_filters` to a comma-separated list of Docker stages to rebuild without cached layers
-(default: empty). Use the runtime stage, such as `runner`, in both check and publish workflows to
-fetch current OS package updates.
+## Composite actions
 
-Calling CI workflows group concurrent runs by workflow and ref, canceling superseded branch and
-pull-request runs while letting tag releases finish. Keep concurrency in the caller so reusable
-workflows do not cancel their parent run.
+Workflows can reuse these composite actions:
 
-The Bun workflow (`check-bun.yml`) runs the package script named by `check_script` (default:
-`check:all`); a project can pass a narrower script, such as `check:static`, to keep slow suites out
-of CI.
-
-Set `playwright: true` to enable browser caching, system dependencies, and test-result uploads on
-failure. Set `shfmt: true` to install the shell formatter. Set `node: true` when the project
-declares a Node.js version in `package.json`; the workflow installs that version before running
-checks. Set `node_options` to define `NODE_OPTIONS` for the check job (default: empty). For example,
-`node_options: --max-old-space-size=4096` raises the Node.js old-space heap limit to 4 GiB.
-
-The Go workflow (`check-go.yml`) verifies the golangci-lint configuration and runs
-`make install-deps check`. It sets up uv when the checkout contains an `uv.lock` file.
-
-The Python workflow (`check-python.yml`) runs `make install-deps` and `make check`. Run project
-checks with `uv run --locked` so an outdated lockfile fails validation instead of being updated. Let
-Ruff infer its target version from `project.requires-python`; an explicit `tool.ruff.target-version`
-is unnecessary.
-
-The Gradle workflow (`check-gradle.yml`) requires `java_version` and `gradle_jvmargs`, writes the
-JVM arguments and `gradle_workers_max` (default: empty) to Gradle properties, and runs `make check`.
-Gradle resolves dependencies itself, so it has no `make install-deps` step. Set `image_ref`
-(default: empty) to also build that image with `bootBuildImage` and scan it. Set
-`build_publish_refs: true` to include the default branch and tags, for example on a check-only
-manual run. Test, coverage, and Detekt reports go to the `reports` artifact for 14 days.
-
-The dependency submission workflows (`submit-gradle-dependencies.yml`,
-`submit-maven-dependencies.yml`) require `java_version` and submit the dependency graph to GitHub.
-
-Custom workflows can reuse these composite actions after checkout:
-
-- `hu553in/repo-ops/.github/actions/release-notes@main` generates release notes with Conventional
+- `hu553in/repo-ops/.github/actions/bump-homebrew-cask@main` requires `cask` (for example
+  `hu553in/tap/no-sleep`) and `token`, opens a cask bump pull request in `hu553in/homebrew-tap`, and
+  assigns open `bump-*` pull requests to the tap owner.
+- `hu553in/repo-ops/.github/actions/lint-docker@main` runs Hadolint (ignoring `DL3008`, failing on
+  warnings) and BuildKit Dockerfile checks (`call: check`). Optional inputs: `file` (default:
+  `Dockerfile`) and `context` (default: `.`).
+- `hu553in/repo-ops/.github/actions/release-notes@main` installs dependencies with Bun (pinned in
+  `.github/actions/release-notes/package.json`) and generates release notes with Conventional
   Changelog's `conventionalcommits` preset. Check out the release tag with `fetch-depth: 0`, then
-  pass its `changelog` output to softprops' `body_path`. It includes breaking changes and ignores
-  floating major tags. Additional aliases such as `vnext` or multiple release versions on one commit
-  can make the upstream generator return empty notes; the action fails instead of publishing them.
-- `hu553in/repo-ops/.github/actions/scan-docker@main` requires an `image-ref` and runs the same
-  blocking Trivy scan against a local or published image, using the caller's Trivy configuration.
-- `hu553in/repo-ops/.github/actions/setup-shfmt@main` installs the pinned shfmt release after Go
-  setup, using the caller's toolchain.
-- `hu553in/repo-ops/.github/actions/verify-docker@main` requires an `image-ref`, accepts a
-  `smoke-command` (default: empty), runs the command in the image without network access, frees
-  build cache, and runs `scan-docker`.
-
-Use `build-publish-attest-docker.yml` when GitHub artifact attestations are available. Use
-`build-publish-docker.yml` for private repositories that cannot create attestations, and
-`attest-docker.yml` to attest an image published by a custom release flow.
+  pass its `changelog` output to `softprops/action-gh-release` `body_path`. Optional input: `tag`
+  (defaults to `github.ref_name` on tag runs). The action fails if the generator returns empty
+  notes, or if `tag` is not a semver tag or does not match the first heading of the generated notes.
+- `hu553in/repo-ops/.github/actions/scan-docker@main` requires `image-ref` and runs a blocking Trivy
+  vulnerability scan (`HIGH,CRITICAL`, `--ignore-unfixed`) using the caller's Trivy configuration.
+- `hu553in/repo-ops/.github/actions/setup-tools@main` downloads and SHA-256 verifies pinned static
+  binaries (`actionlint`, `lefthook`, `shfmt`, and `shellcheck`; pinned versions live in
+  `.github/actions/setup-tools/action.yml`) for Linux and macOS (`X64` and `ARM64`) runners and adds
+  them to `GITHUB_PATH`. Optional inputs: `actionlint` (default: `'true'`), `lefthook` (default:
+  `'false'`), `shfmt` (default: `'false'`), and `shellcheck` (default: `'true'`).
+- `hu553in/repo-ops/.github/actions/verify-docker@main` requires `image-ref`, optionally runs
+  `smoke-command` (with optional `smoke-seccomp-profile`) without network access, prunes BuildKit
+  cache when `prune-cache` is `'true'` (default), and runs `scan-docker`.
 
 ## Repository maintenance
 
-The shell helpers in `scripts/` manage GitHub state and require jq and an authenticated `gh` CLI for
-live checks and updates:
+The shell helpers in `scripts/` manage repository configuration and GitHub metadata. Both require
+`jq` and an authenticated `gh` CLI for live updates:
 
-- `common-repos-config.sh` standardizes repository settings and protection rulesets.
-- `common-repos-metadata.sh` checks repository descriptions, homepages, and topics against
-  `repos-metadata.json` and `reserve-repos.json`; pass `--validate-only` for an offline check of
-  both files or `--apply` to update GitHub.
+- `scripts/common-repos-config.sh` standardizes repository settings and protection rulesets.
+- `scripts/common-repos-metadata.sh` synchronizes repository descriptions, homepages, and topics
+  against `repos-metadata.json` and `reserve-repos.json`. Pass `--validate-only` for an offline
+  check of both manifests.
 
-On public repositories, the GitHub user running the script can update, delete, and force-push
+On public repositories, the GitHub user running the config script can update, delete, and force-push
 `main`; other users cannot.
 
-The script sets default `GITHUB_TOKEN` permissions to `read`; jobs can request additional
+The config script sets default `GITHUB_TOKEN` permissions to `read`; jobs can request additional
 permissions. **Allow GitHub Actions to create and approve pull requests** is enabled for
 `homebrew-tap` and disabled for other repositories.
+
+On active repositories, the config script enables dependency alerts and disables Dependabot security
+updates (`automated-security-fixes`).
 
 Exact `vX.Y.Z` tags remain immutable. For `ascii-profile-card`, floating major tags such as `v1` and
 `v2` are excluded from tag restrictions so its release workflow can move them to the latest
 compatible releases.
 
 ```bash
+./scripts/common-repos-config.sh
 REPOS="hu553in/repo-ops hu553in/personal-website" ./scripts/common-repos-config.sh
+./scripts/common-repos-metadata.sh --validate-only
 ./scripts/common-repos-metadata.sh
-./scripts/common-repos-metadata.sh --apply
 ```
 
 Public-only or plan-gated operations are reported as skipped for private repositories. Archived
 repositories are read-only: the config script applies immutable releases, GitHub Actions, workflow
-permissions, and secret scanning to them and reports the other steps as skipped.
+permissions, and secret scanning on them, and reports push protection and other writable steps as
+skipped.
 
 Reserve repositories are inactive backups listed in `reserve-repos.json` instead of
 `repos-metadata.json`; their description, homepage, and topics stay empty. The config script
-disables their issues, pull requests, dependency alerts (which also turns off Dependabot security
-updates and, on private repositories, the dependency graph), and GitHub Actions, and leaves their
-workflow permissions unchanged. On public reserve repositories it also disables private
-vulnerability reporting. Other protections match active repositories.
+disables their issues, pull requests, dependency alerts (and, on private repositories, the
+dependency graph), and GitHub Actions, and leaves their workflow permissions unchanged. On public
+reserve repositories it also disables private vulnerability reporting. Other protections match
+active repositories.
 
 Moving a repository from `reserve-repos.json` back to `repos-metadata.json` restores the active
 settings on the next config script run.
 
-## Local development
+## Development
 
-Local checks require Make, Bun, jq, and shfmt. Install the project-check and Commitlint hooks once
-per clone:
-
-```console
-$ bunx lefthook install
-```
-
-Run the complete local check:
+Requires Make, Bun, `jq`, `lefthook`, `actionlint`, `cog`, `shfmt`, and `shellcheck`.
 
 ```bash
+lefthook install
 make check
 ```
 
-Use `make check-fix` to apply supported fixes before the full check.
+Run `make check-static` to skip the action schema validator, or `make check-fix` to apply supported
+fixes before the full check.
 
-Focused checks:
+## License
 
-```bash
-make check-config
-make check-workflows
-```
+[MIT](LICENSE)

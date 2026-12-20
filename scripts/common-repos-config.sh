@@ -9,6 +9,38 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RESERVE_FILE="${RESERVE_FILE:-$SCRIPT_DIR/../reserve-repos.json}"
 failed=false
 
+usage() {
+  cat <<EOF
+Usage: $(basename "$0")
+
+Standardize GitHub repository settings and protection rulesets.
+EOF
+}
+
+if (($# > 0)); then
+  case "$1" in
+  -h | --help)
+    if (($# > 1)); then
+      usage >&2
+      exit 2
+    fi
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+  esac
+fi
+
+for command in gh jq; do
+  if ! command -v "$command" >/dev/null 2>&1; then
+    echo "Required command is unavailable: $command" >&2
+    exit 1
+  fi
+done
+
 step() {
   local name="$1"
   local output
@@ -72,14 +104,6 @@ edit_reserve_repo() {
     --enable-wiki=false
 }
 
-enable_secret_scanning() {
-  local repo="$1"
-
-  gh repo edit "$repo" \
-    --enable-secret-scanning \
-    --enable-secret-scanning-push-protection
-}
-
 github_api() {
   gh api \
     -H "Accept: application/vnd.github+json" \
@@ -109,9 +133,8 @@ ruleset_id() {
   local name="$2"
   local target="$3"
 
-  github_api \
-    "repos/$repo/rulesets?targets=$target" \
-    --jq "map(select(.name == \"$name\")) | .[0].id // \"\""
+  github_api "repos/$repo/rulesets?targets=$target" |
+    jq -r --arg name "$name" 'map(select(.name == $name)) | .[0].id // ""'
 }
 
 put_ruleset() {
@@ -182,7 +205,7 @@ protect_main_only_me() {
     {
       "type": "update",
       "parameters": {
-        "update_allows_fetch_and_merge": true
+        "update_allows_fetch_and_merge": false
       }
     },
     {
@@ -401,8 +424,11 @@ while read -r repo; do
         "repos/$repo/private-vulnerability-reporting"
     fi
 
-    step "secret scanning + push protection" \
-      enable_secret_scanning "$repo"
+    step "secret scanning" \
+      gh repo edit "$repo" --enable-secret-scanning
+
+    writable_step "secret scanning push protection" \
+      gh repo edit "$repo" --enable-secret-scanning-push-protection
 
     writable_step "protect main: only me" \
       protect_main_only_me "$repo" "$user_id"
@@ -417,7 +443,8 @@ while read -r repo; do
       protect_v_tags_immutable "$repo" "$floating_major_tags"
   else
     skip "private vulnerability reporting" "public repositories only"
-    skip "secret scanning + push protection" "not available on the current plan"
+    skip "secret scanning" "not available on the current plan"
+    skip "secret scanning push protection" "not available on the current plan"
     skip "repository rulesets" "not available on the current plan"
   fi
 done <<<"$repos"

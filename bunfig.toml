@@ -1,3 +1,6 @@
+[install]
+minimumReleaseAge = "3d"
+
 [fmt]
 arrowParens = "avoid"
 bracketSameLine = false
@@ -9,6 +12,7 @@ proseWrap = "always"
 quoteProps = "as-needed"
 semi = true
 singleQuote = true
+sortPackageJson = { sortScripts = true }
 tabWidth = 2
 trailingComma = "es5"
 useTabs = false

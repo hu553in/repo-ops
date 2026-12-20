@@ -1,0 +1,43 @@
+name: Bump Homebrew cask
+description: Open a Homebrew cask version bump pull request in hu553in/homebrew-tap
+
+inputs:
+  cask:
+    description: Fully qualified Homebrew cask name (for example hu553in/tap/no-sleep)
+    required: true
+  token:
+    description: GitHub token with pull request permissions for hu553in/homebrew-tap
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: Homebrew/actions/setup-homebrew@2026.12.16.1
+    - id: git-setup
+      uses: Homebrew/actions/git-user-config@2026.12.16.1
+    - name: Bump Homebrew cask
+      shell: bash
+      env:
+        CASK: ${{ inputs.cask }}
+        HOMEBREW_GITHUB_API_TOKEN: ${{ inputs.token }}
+        HOMEBREW_GIT_COMMITTER_EMAIL: ${{ steps.git-setup.outputs.email }}
+        HOMEBREW_GIT_COMMITTER_NAME: ${{ steps.git-setup.outputs.name }}
+      run: |
+        set -euo pipefail
+        : "${HOMEBREW_GITHUB_API_TOKEN:?Set the token input}"
+        brew tap hu553in/tap
+        brew trust --cask "$CASK"
+        brew bump --no-fork --open-pr --cask "$CASK"
+    - name: Assign update pull requests
+      shell: bash
+      env:
+        GH_REPO: hu553in/homebrew-tap
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        pull_requests="$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" \
+          --jq '.[] | select(.head.ref | startswith("bump-")) | .number')"
+        while IFS= read -r pull_request; do
+          [[ -z "$pull_request" ]] && continue
+          gh pr edit "$pull_request" --add-assignee "${GH_REPO%%/*}"
+        done <<<"$pull_requests"

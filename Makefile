@@ -1,33 +1,39 @@
 .DEFAULT_GOAL := check
 
-ACTIONLINT := bunx --minimum-release-age 259200 github-actionlint
-SHELLCHECK := bunx --minimum-release-age 259200 shellcheck
-SHFMT := shfmt
+SHELL := /bin/bash -euo pipefail
+
 SHELL_FILES := scripts/common-repos-config.sh scripts/common-repos-metadata.sh
 
 .PHONY: lint
 lint:
 	bun fmt --check
-	$(SHFMT) -d $(SHELL_FILES)
-	$(SHELLCHECK) $(SHELL_FILES)
+	shfmt -d $(SHELL_FILES)
+	shellcheck $(SHELL_FILES)
 
 .PHONY: lint-fix
 lint-fix:
 	bun fmt
-	$(SHFMT) -w $(SHELL_FILES)
+	shfmt -w $(SHELL_FILES)
 
 .PHONY: check-config
 check-config:
-	bunx --minimum-release-age 259200 lefthook validate
 	scripts/common-repos-metadata.sh --validate-only
 
-.PHONY: check-workflows
-check-workflows:
-	$(ACTIONLINT)
-	printf '%s\0' .github/actions/*/action.yml | xargs -0 -n 1 bunx --minimum-release-age 259200 --package @action-validator/cli action-validator
+.PHONY: check-actions
+check-actions:
+	printf '%s\0' .github/actions/*/action.yml | xargs -0 -n 1 bunx --minimum-release-age 3d --package @action-validator/cli action-validator
+
+.PHONY: check-static
+check-static: lint check-config
+	lefthook validate
+	actionlint
+
+.PHONY: check-static-fix
+check-static-fix: lint-fix
+	$(MAKE) check-static
 
 .PHONY: check
-check: lint check-config check-workflows
+check: check-static check-actions
 
 .PHONY: check-fix
 check-fix: lint-fix

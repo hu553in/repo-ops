@@ -1,0 +1,131 @@
+name: Publish Docker image
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        required: true
+        type: string
+      file:
+        required: false
+        type: string
+        default: Dockerfile
+      no-cache-filters:
+        required: false
+        type: string
+        default: ''
+      smoke-command:
+        required: false
+        type: string
+        default: ''
+      smoke-seccomp-profile:
+        required: false
+        type: string
+        default: ''
+      attest:
+        required: false
+        type: boolean
+        default: true
+    outputs:
+      digest:
+        value: ${{ jobs.publish.outputs.digest }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      image: ${{ steps.image.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: image
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: printf 'name=%s\n' "${IMAGE,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: type=sha
+          labels: |
+            org.opencontainers.image.authors=Ruslan Khasanshin
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ inputs.file }}
+          load: true
+          tags: local/publish-verify:${{ github.sha }}
+          labels: ${{ steps.meta.outputs.labels }}
+          pull: true
+          no-cache-filters: ${{ inputs.no-cache-filters }}
+          cache-from: type=gha,scope=${{ inputs.file }}
+          cache-to: type=gha,scope=${{ inputs.file }},mode=max
+      - uses: hu553in/repo-ops/.github/actions/verify-docker@main
+        with:
+          image-ref: local/publish-verify:${{ github.sha }}
+          smoke-command: ${{ inputs.smoke-command }}
+          smoke-seccomp-profile: ${{ inputs.smoke-seccomp-profile }}
+          prune-cache: 'false'
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ inputs.file }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+      - name: Verify pushed image layers
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ steps.image.outputs.name }}
+          LOCAL_IMAGE: local/publish-verify:${{ github.sha }}
+        run: |
+          docker pull "$IMAGE@$DIGEST"
+          local_layers="$(docker image inspect --format '{{json .RootFS.Layers}}' "$LOCAL_IMAGE")"
+          pushed_layers="$(docker image inspect --format '{{json .RootFS.Layers}}' "$IMAGE@$DIGEST")"
+          if [[ "$local_layers" != "$pushed_layers" ]]; then
+            printf 'Pushed image layers differ from verified local build.\nlocal:  %s\npushed: %s\n' \
+              "$local_layers" "$pushed_layers" >&2
+            exit 1
+          fi
+      - name: Tag latest image
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:latest" \
+            "$IMAGE@$DIGEST"
+
+  attest:
+    needs: publish
+    if: inputs.attest
+    runs-on: ubuntu-latest
+    permissions:
+      attestations: write
+      id-token: write
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: actions/attest@v4
+        with:
+          subject-name: ${{ needs.publish.outputs.image }}
+          subject-digest: ${{ needs.publish.outputs.digest }}
+          push-to-registry: true

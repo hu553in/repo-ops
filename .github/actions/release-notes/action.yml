@@ -1,6 +1,14 @@
 name: Generate release notes
 description: Generate release notes with the Conventional Commits preset
 
+inputs:
+  tag:
+    description:
+      Expected release tag to validate against generated notes (defaults to github.ref_name on tag
+      runs)
+    required: false
+    default: ''
+
 outputs:
   changelog:
     description: Path to the generated release notes
@@ -9,31 +17,65 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v7
+    - uses: oven-sh/setup-bun@v2
       with:
-        node-version: lts/*
+        bun-version-file: ${{ github.action_path }}/package.json
     - shell: bash
-      run: npm ci --ignore-scripts --prefix "$GITHUB_ACTION_PATH"
+      run: bun ci --ignore-scripts --cwd "$GITHUB_ACTION_PATH"
     - id: release-notes
+      name: Generate release notes
       shell: bash
       env:
         # Keep tag discovery independent of examples in commit messages.
         GIT_CONFIG_COUNT: '1'
         GIT_CONFIG_KEY_0: format.pretty
         GIT_CONFIG_VALUE_0: format:%d
+        INPUT_TAG: ${{ inputs.tag }}
       run: |
+        set -euo pipefail
+        tag="${INPUT_TAG:-}"
+        if [[ -z "$tag" && "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+          tag="${GITHUB_REF_NAME:-}"
+        fi
+        if [[ -n "$tag" ]]; then
+          semver_tag_regex='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [[ ! "$tag" =~ $semver_tag_regex ]]; then
+            echo "::error::Invalid release tag '$tag': expected a semver tag matching $semver_tag_regex."
+            exit 1
+          fi
+        fi
+
         # Keep tags on merge commits visible as release boundaries.
         # Count the tagged release after the empty unreleased range.
-        "$GITHUB_ACTION_PATH/node_modules/.bin/conventional-changelog" \
+        bun "$GITHUB_ACTION_PATH/node_modules/.bin/conventional-changelog" \
           --config "$GITHUB_ACTION_PATH/changelog.mjs" \
           --preset conventionalcommits \
           --tag-prefix v \
           --release-count 2 \
-          --no-output-unreleased \
           --infile /dev/null \
           --outfile "$RUNNER_TEMP/release-notes.md"
         if [[ ! -s "$RUNNER_TEMP/release-notes.md" ]]; then
           echo "::error::No release notes were generated. Check for conflicting tags on the release commit."
           exit 1
         fi
+
+        if [[ -n "$tag" ]]; then
+          expected_version="${tag#v}"
+          first_heading="$(awk '/^##? / { sub(/\r$/, ""); print; exit }' "$RUNNER_TEMP/release-notes.md")"
+          if [[ "$first_heading" == "## "* ]]; then
+            heading_body="${first_heading#\#\# }"
+          elif [[ "$first_heading" == "# "* ]]; then
+            heading_body="${first_heading#\# }"
+          else
+            heading_body=""
+          fi
+          case "$heading_body" in
+            "[$expected_version]("* | "$expected_version" | "$expected_version "*) ;;
+            *)
+              echo "::error::Generated release notes heading '${first_heading:-<none>}' does not match expected tag '$tag'."
+              exit 1
+              ;;
+          esac
+        fi
+
         echo "changelog=$RUNNER_TEMP/release-notes.md" >> "$GITHUB_OUTPUT"
