@@ -154,11 +154,6 @@
     "homepage": null,
     "topics": ["alarm-clock", "appkit", "macos", "mcp-server", "menu-bar", "rust"]
   },
-  "notes": {
-    "description": "Personal notes",
-    "homepage": null,
-    "topics": ["markdown", "notes"]
-  },
   "personal-website": {
     "description": "Personal website for Ruslan Khasanshin",
     "homepage": "https://hu553in.dev",
