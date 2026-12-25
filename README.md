@@ -58,10 +58,11 @@ Workflows can reuse these composite actions:
 - `hu553in/repo-ops/.github/actions/scan-docker@main` requires `image-ref` and runs a blocking Trivy
   vulnerability scan (`HIGH,CRITICAL`, `--ignore-unfixed`) using the caller's Trivy configuration.
 - `hu553in/repo-ops/.github/actions/setup-tools@main` downloads and SHA-256 verifies pinned static
-  binaries (`actionlint`, `lefthook`, `shfmt`, and `shellcheck`; pinned versions live in
-  `.github/actions/setup-tools/action.yml`) for Linux and macOS (`X64` and `ARM64`) runners and adds
-  them to `GITHUB_PATH`. Optional inputs: `actionlint` (default: `'true'`), `lefthook` (default:
-  `'false'`), `shfmt` (default: `'false'`), and `shellcheck` (default: `'true'`).
+  binaries (`actionlint`, `clang-format`, `lefthook`, `shfmt`, and `shellcheck`; pinned versions
+  live in `.github/actions/setup-tools/action.yml`) for Linux and macOS (`X64` and `ARM64`) runners
+  and adds them to `GITHUB_PATH`. Optional inputs: `actionlint` (default: `'true'`), `clang-format`
+  (default: `'false'`), `lefthook` (default: `'false'`), `shfmt` (default: `'false'`), and
+  `shellcheck` (default: `'true'`).
 - `hu553in/repo-ops/.github/actions/verify-docker@main` requires `image-ref`, optionally runs
   `smoke-command` (with optional `smoke-seccomp-profile`) without network access, prunes BuildKit
   cache when `prune-cache` is `'true'` (default), and runs `scan-docker`.

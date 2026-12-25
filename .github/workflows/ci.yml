@@ -31,6 +31,8 @@ jobs:
         run: grep --fixed-strings --quiet '## [0.0.0-ci](' "$CHANGELOG"
       - uses: ./.github/actions/setup-tools
         with:
+          clang-format: 'true'
           lefthook: 'true'
           shfmt: 'true'
+      - run: clang-format --version
       - run: make check

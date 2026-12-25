@@ -6,6 +6,10 @@ inputs:
     description: Install pinned actionlint binary
     required: false
     default: 'true'
+  clang-format:
+    description: Install pinned clang-format binary
+    required: false
+    default: 'false'
   lefthook:
     description: Install pinned lefthook binary
     required: false
@@ -26,6 +30,7 @@ runs:
       shell: bash
       env:
         INPUT_ACTIONLINT: ${{ inputs.actionlint }}
+        INPUT_CLANG_FORMAT: ${{ inputs.clang-format }}
         INPUT_LEFTHOOK: ${{ inputs.lefthook }}
         INPUT_SHFMT: ${{ inputs.shfmt }}
         INPUT_SHELLCHECK: ${{ inputs.shellcheck }}
@@ -42,6 +47,7 @@ runs:
         }
 
         require_bool "actionlint" "${INPUT_ACTIONLINT}"
+        require_bool "clang-format" "${INPUT_CLANG_FORMAT}"
         require_bool "lefthook" "${INPUT_LEFTHOOK}"
         require_bool "shfmt" "${INPUT_SHFMT}"
         require_bool "shellcheck" "${INPUT_SHELLCHECK}"
@@ -124,6 +130,36 @@ runs:
             "$expected"
           tar -xzf "$archive" -C "$extract_dir" actionlint
           install_binary "${extract_dir}/actionlint" "actionlint"
+        }
+
+        install_clang_format() {
+          local version="23.1.8"
+          local major="${version%%.*}"
+          local asset expected download
+          case "$platform" in
+            Linux:X64)
+              asset="clang-format-${major}_linux-amd64"
+              expected="0d9e479ee4df2acc125aeaeca842d768cb733962b84d32e481c99b36b96d11ed"
+              ;;
+            Linux:ARM64)
+              asset="clang-format-${major}_linux-arm64"
+              expected="265b34ec0544788ca6372d4109e381ae8706daab0519a6a09c16af8168a4714b"
+              ;;
+            macOS:X64)
+              asset="clang-format-${major}_macos-amd64"
+              expected="aba9e164707239b9d276138d7c809c2157e983e16cf02718fe03813e9b32a082"
+              ;;
+            macOS:ARM64)
+              asset="clang-format-${major}_macos-arm64"
+              expected="9be81a58910e58e5ecb3e2424bd2158345b785f7b7ed0b4bce4c4bd9d7ddda23"
+              ;;
+          esac
+          download="${work_dir}/${asset}"
+          download_and_verify \
+            "https://github.com/cpp-linter/clang-tools-static-binaries/releases/download/llvm-${version}/${asset}" \
+            "$download" \
+            "$expected"
+          install_binary "$download" "clang-format"
         }
 
         install_lefthook() {
@@ -218,6 +254,9 @@ runs:
 
         if [[ "$INPUT_ACTIONLINT" == "true" ]]; then
           install_actionlint
+        fi
+        if [[ "$INPUT_CLANG_FORMAT" == "true" ]]; then
+          install_clang_format
         fi
         if [[ "$INPUT_LEFTHOOK" == "true" ]]; then
           install_lefthook
