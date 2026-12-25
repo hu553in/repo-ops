@@ -250,6 +250,58 @@ EOF
   )"
 }
 
+protect_main_linear_history() {
+  local repo="$1"
+
+  put_ruleset "$repo" "main: linear history" "branch" "$(
+    cat <<EOF
+{
+  "name": "main: linear history",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/main"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "required_linear_history"
+    }
+  ]
+}
+EOF
+  )"
+}
+
+protect_main_signed_commits() {
+  local repo="$1"
+
+  put_ruleset "$repo" "main: signed commits" "branch" "$(
+    cat <<EOF
+{
+  "name": "main: signed commits",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/main"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "required_signatures"
+    }
+  ]
+}
+EOF
+  )"
+}
+
 protect_v_tags_only_me_create() {
   local repo="$1"
   local user_id="$2"
@@ -379,6 +431,7 @@ while read -r repo; do
       -F enabled=false
 
     skip "workflow permissions" "actions disabled"
+    skip "artifact and log retention" "actions disabled"
   else
     # Pull requests, Actions, and alerts are switched on before the steps that configure them.
     writable_step "enable pull requests" \
@@ -390,6 +443,13 @@ while read -r repo; do
     writable_step "repo settings" \
       edit_repo "$repo"
 
+    writable_step "squash merge commit format" \
+      github_api \
+      -X PATCH \
+      "repos/$repo" \
+      -f squash_merge_commit_title=PR_TITLE \
+      -f squash_merge_commit_message=BLANK
+
     step "enable actions" \
       enable_actions "$repo"
 
@@ -399,6 +459,12 @@ while read -r repo; do
       "repos/$repo/actions/permissions/workflow" \
       -F "default_workflow_permissions=read" \
       -F "can_approve_pull_request_reviews=$can_approve_pull_request_reviews"
+
+    writable_step "artifact and log retention" \
+      github_api \
+      -X PUT \
+      "repos/$repo/actions/permissions/artifact-and-log-retention" \
+      -F days=14
 
     writable_step "dependency graph + alerts" \
       github_api \
@@ -417,11 +483,19 @@ while read -r repo; do
         github_api \
         -X DELETE \
         "repos/$repo/private-vulnerability-reporting"
+
+      skip "fork PR contributor approval" "actions disabled"
     else
       writable_step "private vulnerability reporting" \
         github_api \
         -X PUT \
         "repos/$repo/private-vulnerability-reporting"
+
+      writable_step "fork PR contributor approval" \
+        github_api \
+        -X PUT \
+        "repos/$repo/actions/permissions/fork-pr-contributor-approval" \
+        -f approval_policy=all_external_contributors
     fi
 
     step "secret scanning" \
@@ -436,6 +510,12 @@ while read -r repo; do
     writable_step "protect main: no force push" \
       protect_main_no_force_push "$repo" "$user_id"
 
+    writable_step "protect main: linear history" \
+      protect_main_linear_history "$repo"
+
+    writable_step "protect main: signed commits" \
+      protect_main_signed_commits "$repo"
+
     writable_step "protect v*: only me create" \
       protect_v_tags_only_me_create "$repo" "$user_id" "$floating_major_tags"
 
@@ -443,6 +523,7 @@ while read -r repo; do
       protect_v_tags_immutable "$repo" "$floating_major_tags"
   else
     skip "private vulnerability reporting" "public repositories only"
+    skip "fork PR contributor approval" "public repositories only"
     skip "secret scanning" "not available on the current plan"
     skip "secret scanning push protection" "not available on the current plan"
     skip "repository rulesets" "not available on the current plan"

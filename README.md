@@ -77,11 +77,13 @@ The shell helpers in `scripts/` manage repository configuration and GitHub metad
   check of both manifests.
 
 On public repositories, the GitHub user running the config script can update, delete, and force-push
-`main`; other users cannot.
+`main`; other users cannot. Linear history and signed commits are required on `main` for everyone.
 
-The config script sets default `GITHUB_TOKEN` permissions to `read`; jobs can request additional
-permissions. **Allow GitHub Actions to create and approve pull requests** is enabled for
-`homebrew-tap` and disabled for other repositories.
+The config script sets squash merges to use the pull request title with a blank commit body, sets
+Actions artifact and log retention to 14 days, and sets default `GITHUB_TOKEN` permissions to `read`
+(jobs can request additional permissions). **Allow GitHub Actions to create and approve pull
+requests** is enabled for `homebrew-tap` and disabled for other repositories. On active public
+repositories, fork pull request workflows require approval for all external contributors.
 
 On active repositories, the config script enables dependency alerts and disables Dependabot security
 updates (`automated-security-fixes`).
@@ -105,9 +107,9 @@ skipped.
 Reserve repositories are inactive backups listed in `reserve-repos.json` instead of
 `repos-metadata.json`; their description, homepage, and topics stay empty. The config script
 disables their issues, pull requests, dependency alerts (and, on private repositories, the
-dependency graph), and GitHub Actions, and leaves their workflow permissions unchanged. On public
-reserve repositories it also disables private vulnerability reporting. Other protections match
-active repositories.
+dependency graph), and GitHub Actions, and leaves their merge settings, workflow permissions,
+artifact and log retention, and fork pull request approval unchanged. On public reserve repositories
+it also disables private vulnerability reporting. Other protections match active repositories.
 
 Moving a repository from `reserve-repos.json` back to `repos-metadata.json` restores the active
 settings on the next config script run.
