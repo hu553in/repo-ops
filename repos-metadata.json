@@ -70,6 +70,22 @@
       "vercel"
     ]
   },
+  "garrote": {
+    "description": "Fast native process and port killer with graceful signal escalation, written in Blood",
+    "homepage": "https://garrote.hu553in.dev",
+    "topics": [
+      "ai-agents",
+      "blood",
+      "cli",
+      "developer-tools",
+      "linux",
+      "macos",
+      "port-killer",
+      "process-killer",
+      "process-management",
+      "systems-programming"
+    ]
+  },
   "grooming-studio": {
     "description": "React/Vite website for a pet grooming studio in Omsk",
     "homepage": "https://grooming-studio-hu553in.vercel.app",
@@ -88,9 +104,9 @@
     ]
   },
   "homebrew-tap": {
-    "description": "Personal Homebrew tap for casks",
+    "description": "Personal Homebrew tap for casks and formulas",
     "homepage": null,
-    "topics": ["homebrew", "homebrew-cask", "homebrew-tap"]
+    "topics": ["homebrew", "homebrew-cask", "homebrew-formula", "homebrew-tap"]
   },
   "hu553in": {
     "description": "GitHub profile README for Ruslan Khasanshin",
