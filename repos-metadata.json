@@ -66,11 +66,11 @@
     ]
   },
   "garrote": {
-    "description": "Fast native process and port killer with graceful signal escalation, written in Blood",
+    "description": "🩸 Fast native process and port killer with graceful signal escalation, written in Blood",
     "homepage": "https://garrote.hu553in.dev",
     "topics": [
       "ai-agents",
-      "blood",
+      "blood-lang",
       "cli",
       "developer-tools",
       "linux",
