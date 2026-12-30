@@ -17,3 +17,17 @@ sortPackageJson = { sortScripts = true }
 tabWidth = 2
 trailingComma = "es5"
 useTabs = false
+
+[lint]
+reportUnusedDisableDirectives = "error"
+typeAware = false
+
+[lint.categories]
+correctness = "error"
+pedantic = "error"
+perf = "error"
+suspicious = "error"
+
+[lint.rules]
+"no-alert" = "error"
+"prefer-const" = "error"

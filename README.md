@@ -59,10 +59,10 @@ Workflows can reuse these composite actions:
   vulnerability scan (`HIGH,CRITICAL`, `--ignore-unfixed`) using the caller's Trivy configuration.
 - `hu553in/repo-ops/.github/actions/setup-tools@main` downloads and SHA-256 verifies pinned static
   binaries (`actionlint`, `clang-format`, `lefthook`, `shfmt`, and `shellcheck`; pinned versions
-  live in `.github/actions/setup-tools/action.yml`) for Linux and macOS (`X64` and `ARM64`) runners
-  and adds them to `GITHUB_PATH`. Optional inputs: `actionlint` (default: `'true'`), `clang-format`
-  (default: `'false'`), `lefthook` (default: `'false'`), `shfmt` (default: `'false'`), and
-  `shellcheck` (default: `'true'`).
+  live in `.github/actions/setup-tools/setup-tools.sh`) for Linux and macOS (`X64` and `ARM64`)
+  runners and adds them to `GITHUB_PATH`. Optional inputs: `actionlint` (default: `'true'`),
+  `clang-format` (default: `'false'`), `lefthook` (default: `'false'`), `shfmt` (default:
+  `'false'`), and `shellcheck` (default: `'true'`).
 - `hu553in/repo-ops/.github/actions/verify-docker@main` requires `image-ref`, optionally runs
   `smoke-command` (with optional `smoke-seccomp-profile`) without network access, prunes BuildKit
   cache when `prune-cache` is `'true'` (default), and runs `scan-docker`.
@@ -128,8 +128,8 @@ lefthook install
 make check
 ```
 
-Run `make check-static` to skip the action schema validator, or `make check-fix` to apply supported
-fixes before the full check.
+Run `make check-fix` to apply supported fixes before the full check. Use `make check-static` or
+`make check-static-fix` to skip action schema validation and the release notes dependency audit.
 
 ## License
 

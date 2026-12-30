@@ -164,12 +164,11 @@
     "topics": ["cli", "drm", "har", "hls", "kinescope", "python", "video-downloader", "widevine"]
   },
   "na-omsk-bot": {
-    "description": "Kotlin Telegram bot for Omsk Narcotics Anonymous group resources",
+    "description": "Go Telegram bot for Omsk Narcotics Anonymous group resources",
     "homepage": null,
     "topics": [
       "docker",
-      "flyway",
-      "kotlin",
+      "golang",
       "narcotics-anonymous",
       "omsk",
       "self-hosted",
