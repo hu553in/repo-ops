@@ -1,0 +1,23 @@
+name: Publish Homebrew updates
+description: Open signed bump pull requests in hu553in/homebrew-tap
+
+inputs:
+  directory:
+    description: Existing directory containing brew bump --write-pr-to proposals
+    required: true
+  token:
+    description: GitHub token with contents and pull requests write access to hu553in/homebrew-tap
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/github-script@v9
+      env:
+        PUBLISH_SCRIPT: ${{ github.action_path }}/publish.mjs
+        PROPOSALS: ${{ inputs.directory }}
+      with:
+        github-token: ${{ inputs.token }}
+        script: |
+          const { publish } = await import(process.env.PUBLISH_SCRIPT);
+          await publish(github, core, process.env.PROPOSALS);

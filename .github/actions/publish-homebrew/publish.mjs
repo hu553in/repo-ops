@@ -1,0 +1,188 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+const tap = { owner: 'hu553in', repo: 'homebrew-tap' };
+const repositoryNameWithOwner = `${tap.owner}/${tap.repo}`;
+
+function readProposal(file) {
+  const name = basename(file, '.json');
+  const { base, version, title, body, casks, formulae } = JSON.parse(readFileSync(file, 'utf8'));
+  const files = casks ?? formulae;
+  if (
+    (casks !== undefined && formulae !== undefined) ||
+    !files ||
+    typeof files !== 'object' ||
+    Array.isArray(files) ||
+    !Object.hasOwn(files, name) ||
+    Object.keys(files).length !== 1
+  ) {
+    throw new Error(`Expected one update for ${name}`);
+  }
+  if (
+    ![version, title, files[name]].every(value => typeof value === 'string' && value.trim()) ||
+    typeof body !== 'string' ||
+    (base !== undefined && typeof base !== 'string')
+  ) {
+    throw new Error(`Invalid Homebrew proposal for ${name}`);
+  }
+  const path = `${casks ? 'Casks' : 'Formula'}/${name}.rb`;
+  const arch = casks && title.match(/ \((arm|intel) only\)$/u)?.[1];
+  const branchName = `bump-${name}-${version.replaceAll(/[,:]/gu, '-')}${arch ? `-${arch}-only` : ''}`;
+  return { base, branchName, title, body, path, text: files[name] };
+}
+
+async function commitUpdate(github, expectedHeadOid, { branchName, title, path, text }) {
+  const contents = Buffer.from(text).toString('base64');
+  const { createCommitOnBranch } = await github.graphql(
+    `mutation($input: CreateCommitOnBranchInput!) {
+      createCommitOnBranch(input: $input) { commit { oid signature { isValid } } }
+    }`,
+    {
+      input: {
+        branch: { repositoryNameWithOwner, branchName },
+        expectedHeadOid,
+        message: { headline: title },
+        fileChanges: { additions: [{ path, contents }] },
+      },
+    }
+  );
+  return createCommitOnBranch.commit;
+}
+
+async function readBranchState(github, { base, branchName, path, text }, open) {
+  const ref = `refs/heads/${branchName}`;
+  const { repository } = await github.graphql(
+    `query($repo: String!, $owner: String!, $ref: String!, $current: String!, $proposed: String!) {
+      repository(owner: $owner, name: $repo) {
+        main: ref(qualifiedName: "refs/heads/main") { target { oid } }
+        head: ref(qualifiedName: $ref) { target { oid ... on Commit { signature { isValid } } } }
+        current: object(expression: $current) { ... on Blob { text } }
+        proposed: object(expression: $proposed) { ... on Blob { text } }
+      }
+    }`,
+    { ...tap, ref, current: `refs/heads/main:${path}`, proposed: `${ref}:${path}` }
+  );
+  const merged = repository.current?.text === text;
+  const main = repository.main.target.oid;
+  const head = repository.head?.target;
+  if (head && head.oid !== main && (open || !merged)) {
+    const { data } = await github.rest.repos.compareCommitsWithBasehead({
+      ...tap,
+      basehead: `${main}...${head.oid}`,
+    });
+    const empty = data.ahead_by === 0 && data.merge_base_commit.sha === head.oid;
+    if (!empty) {
+      if (!head.signature?.isValid || repository.proposed?.text !== text) {
+        throw new Error(`Refusing to overwrite ${branchName}: unsigned or different update`);
+      }
+      if (
+        data.ahead_by !== 1 ||
+        data.commits[0].parents.length !== 1 ||
+        data.files.length !== 1 ||
+        data.files[0].filename !== path ||
+        !['added', 'modified'].includes(data.files[0].status)
+      ) {
+        throw new Error(`Unexpected changes on ${branchName}`);
+      }
+      if (!merged) return { commit: head.oid };
+    }
+  }
+  if (merged) return { merged: true };
+  if (base !== undefined && base !== main) {
+    throw new Error(`Stale Homebrew proposal for ${path}. Rerun against the latest main.`);
+  }
+  return { main, head: head?.oid, needsRef: head?.oid !== main };
+}
+
+async function ensureCommit(github, proposal, open) {
+  const { branchName } = proposal;
+  let state = await readBranchState(github, proposal, open);
+  if (state.needsRef) {
+    const ref = `heads/${branchName}`;
+    try {
+      if (state.head) {
+        await github.rest.git.updateRef({ ...tap, ref, sha: state.main, force: false });
+      } else {
+        await github.rest.git.createRef({ ...tap, ref: `refs/${ref}`, sha: state.main });
+      }
+    } catch (error) {
+      if (error.status !== 409 && error.status !== 422) throw error;
+      state = await readBranchState(github, proposal, open);
+      if (state.needsRef) throw error;
+    }
+  }
+  if (state.merged || state.commit) return state.commit;
+
+  let commit;
+  try {
+    commit = await commitUpdate(github, state.main, proposal);
+  } catch (error) {
+    const observed = await readBranchState(github, proposal, open);
+    if (!observed.merged && !observed.commit) throw error;
+    return observed.commit;
+  }
+  if (!commit?.oid || !commit.signature?.isValid) {
+    throw new Error(`GitHub did not verify the commit on ${branchName}`);
+  }
+  return commit.oid;
+}
+
+async function openBump(github, pulls, proposal) {
+  const { branchName, title, body } = proposal;
+  const open = pulls.has(branchName);
+  const oid = await ensureCommit(github, proposal, open);
+  if (!oid || open) return;
+
+  let pull;
+  try {
+    const request = { ...tap, base: 'main', head: branchName, title, body };
+    pull = (await github.rest.pulls.create(request)).data;
+  } catch (error) {
+    if (error.status !== 409 && error.status !== 422) throw error;
+    pull = (await listPulls(github)).get(branchName);
+    if (!pull) {
+      if ((await readBranchState(github, proposal, false)).merged) return;
+      throw error;
+    }
+  }
+  if (pull.head.sha !== oid) throw new Error(`Pull request head changed for ${branchName}`);
+  pulls.set(branchName, pull);
+}
+
+async function listPulls(github) {
+  const open = await github.paginate(github.rest.pulls.list, {
+    ...tap,
+    state: 'open',
+    base: 'main',
+  });
+  const pulls = new Map();
+  for (const pr of open) {
+    if (pr.head.repo?.full_name === repositoryNameWithOwner && pr.head.ref.startsWith('bump-')) {
+      pulls.set(pr.head.ref, pr);
+    }
+  }
+  return pulls;
+}
+
+export async function publish(github, core, directory) {
+  const pulls = await listPulls(github);
+  const files = readdirSync(directory, { recursive: true }).filter(file => file.endsWith('.json'));
+  await Promise.all(
+    files.map(async file => {
+      try {
+        await openBump(github, pulls, readProposal(join(directory, file)));
+      } catch (error) {
+        core.setFailed(`${file}: ${error.message}`);
+      }
+    })
+  );
+
+  const unassigned = [...pulls.values()].filter(
+    pr => !pr.assignees.some(user => user.login === tap.owner)
+  );
+  await Promise.all(
+    unassigned.map(({ number }) =>
+      github.rest.issues.addAssignees({ ...tap, issue_number: number, assignees: [tap.owner] })
+    )
+  );
+}

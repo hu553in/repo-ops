@@ -44,11 +44,14 @@ Keep `concurrency` in the calling workflow so reusable workflows do not cancel t
 Workflows can reuse these composite actions:
 
 - `hu553in/repo-ops/.github/actions/bump-homebrew-cask@main` requires `cask` (for example
-  `hu553in/tap/no-sleep`) and `token`, opens a cask bump pull request in `hu553in/homebrew-tap`, and
-  assigns open `bump-*` pull requests to the tap owner.
+  `hu553in/tap/no-sleep`) and `token`. It prepares the cask update and calls `publish-homebrew`.
 - `hu553in/repo-ops/.github/actions/lint-docker@main` runs Hadolint (ignoring `DL3008`, failing on
   warnings) and BuildKit Dockerfile checks (`call: check`). Optional inputs: `file` (default:
   `Dockerfile`) and `context` (default: `.`).
+- `hu553in/repo-ops/.github/actions/publish-homebrew@main` reads `brew bump --write-pr-to` proposals
+  from `directory`, opens pull requests with GitHub-signed commits, and assigns open `bump-*` pull
+  requests to the tap owner. Both Homebrew actions require a `token` with **Contents** and **Pull
+  requests** write access to `hu553in/homebrew-tap`.
 - `hu553in/repo-ops/.github/actions/release-notes@main` installs dependencies with Bun (pinned in
   `.github/actions/release-notes/package.json`) and generates release notes with Conventional
   Changelog's `conventionalcommits` preset. Check out the release tag with `fetch-depth: 0`, then
