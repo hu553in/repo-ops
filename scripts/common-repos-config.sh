@@ -13,7 +13,7 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0")
 
-Standardize GitHub repository settings and protection rulesets.
+Standardize GitHub repository settings, protection rulesets, watching, and starring.
 EOF
 }
 
@@ -407,6 +407,18 @@ while read -r repo; do
     github_api \
     -X PUT \
     "repos/$repo/immutable-releases"
+
+  step "watch repository" \
+    github_api \
+    -X PUT \
+    "repos/$repo/subscription" \
+    -F subscribed=true \
+    -F ignored=false
+
+  step "star repository" \
+    github_api \
+    -X PUT \
+    "user/starred/$repo"
 
   if [[ "$reserve" == "true" ]]; then
     writable_step "repo settings" \

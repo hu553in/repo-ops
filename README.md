@@ -72,13 +72,16 @@ Workflows can reuse these composite actions:
 The shell helpers in `scripts/` manage repository configuration and GitHub metadata. Both require
 `jq` and an authenticated `gh` CLI for live updates:
 
-- `scripts/common-repos-config.sh` standardizes repository settings and protection rulesets.
+- `scripts/common-repos-config.sh` standardizes repository settings, protection rulesets, watching,
+  and starring.
 - `scripts/common-repos-metadata.sh` synchronizes repository descriptions, homepages, and topics
   against `repos-metadata.json` and `reserve-repos.json`. Pass `--validate-only` for an offline
   check of both manifests.
 
-On public repositories, the GitHub user running the config script can update, delete, and force-push
-`main`; other users cannot. Linear history and signed commits are required on `main` for everyone.
+For every repository it processes, the config script subscribes the authenticated GitHub user to all
+activity and stars the repository. On public repositories, the GitHub user running the config script
+can update, delete, and force-push `main`; other users cannot. Linear history and signed commits are
+required on `main` for everyone.
 
 The config script sets squash merges to use the pull request title with a blank commit body, sets
 Actions artifact and log retention to 14 days, and sets default `GITHUB_TOKEN` permissions to `read`
@@ -101,16 +104,17 @@ REPOS="hu553in/repo-ops hu553in/personal-website" ./scripts/common-repos-config.
 ```
 
 Public-only or plan-gated operations are reported as skipped for private repositories. Archived
-repositories are read-only: the config script applies immutable releases, GitHub Actions, workflow
-permissions, and secret scanning on them, and reports push protection and other writable steps as
-skipped.
+repositories are read-only: the config script applies immutable releases, repository watching and
+starring, GitHub Actions, workflow permissions, and secret scanning on them, and reports push
+protection and other writable steps as skipped.
 
 Reserve repositories are inactive backups listed in `reserve-repos.json` instead of
 `repos-metadata.json`; their description, homepage, and topics stay empty. The config script
 disables their issues, pull requests, dependency alerts (and, on private repositories, the
 dependency graph), and GitHub Actions, and leaves their merge settings, workflow permissions,
 artifact and log retention, and fork pull request approval unchanged. On public reserve repositories
-it also disables private vulnerability reporting. Other protections match active repositories.
+it also disables private vulnerability reporting. Other settings and protections match active
+repositories.
 
 Moving a repository from `reserve-repos.json` back to `repos-metadata.json` restores the active
 settings on the next config script run.
