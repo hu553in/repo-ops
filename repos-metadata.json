@@ -81,6 +81,23 @@
       "systems-programming"
     ]
   },
+  "gitidk": {
+    "description": "macOS Git client for reviewing, staging, and committing changes across multiple repositories in one window",
+    "homepage": null,
+    "topics": [
+      "bun",
+      "developer-tools",
+      "diff",
+      "electrobun",
+      "git",
+      "git-client",
+      "git-gui",
+      "macos",
+      "multi-repo",
+      "react",
+      "typescript"
+    ]
+  },
   "grooming-studio": {
     "description": "React/Vite website for a pet grooming studio in Omsk",
     "homepage": "https://grooming-studio-hu553in.vercel.app",
