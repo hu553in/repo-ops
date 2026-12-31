@@ -6,9 +6,10 @@ import { env } from 'node:process';
 const repository = `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}`;
 const versionTag =
   /^v(\d+\.\d+\.\d+)(?:-([\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*))?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/u;
+const execOptions = { encoding: 'utf8', maxBuffer: Number.POSITIVE_INFINITY };
 
 function git(...args) {
-  return execFileSync('git', args, { encoding: 'utf8' });
+  return execFileSync('git', args, execOptions);
 }
 
 function versionTags(filter) {
@@ -45,21 +46,37 @@ const matches = versionTags('--merged')
   .map(name => `--match=${name}`);
 const previous =
   matches.length > 0 ? git('describe', '--tags', '--abbrev=0', ...matches).trim() : undefined;
-const range = previous ? `refs/tags/${previous}..HEAD` : 'HEAD';
+const head = git('rev-parse', 'HEAD').trim();
+const range = previous ? `refs/tags/${previous}..${head}` : head;
 const commits = git('log', '-z', '--format=%H%n%h%n%s', range, '--').split('\0').filter(Boolean);
-if (tag && git('log', '-1', '--format=%B').trimEnd() === `chore(release): ${tag}`) {
+if (tag && git('log', '-1', '--format=%B', head, '--').trimEnd() === `chore(release): ${tag}`) {
   commits.shift();
 }
 if (commits.length === 0) throw new Error('No changes to include in the release notes.');
 
-const changes = commits.map(commit => {
-  const [sha, short, subject] = commit.split('\n');
-  return `- ${inlineCode(subject)} ([${short}](${repository}/commit/${sha}))`;
-});
+const context = execFileSync(
+  'git-cliff',
+  ['--offline', '--no-exec', '-c', 'unconventional', '--context', '--tag-pattern=^$', '--', range],
+  execOptions
+);
+const groups = new Map(
+  JSON.parse(context).flatMap(release => release.commits.map(({ id, group }) => [id, group]))
+);
+const entries = commits.map(commit => commit.split('\n'));
+const sections = Object.groupBy(entries, ([sha]) => groups.get(sha) || 'Other (unconventional)');
+const changes = Object.keys(sections)
+  .toSorted()
+  .map(name => {
+    const items = sections[name].map(([sha, short, subject]) => {
+      const commitLink = `[${short}](${repository}/commit/${sha})`;
+      return subject ? `- ${inlineCode(subject)} (${commitLink})` : `- ${commitLink}`;
+    });
+    return `### ${name}\n\n${items.join('\n')}`;
+  });
 
-const target = tag || git('rev-parse', 'HEAD').trim();
+const target = tag || head;
 const link = previous ? `compare/${previous}...${target}` : `commits/${target}`;
 const heading = `## [${tag ? tag.slice(1) : 'Unreleased'}](${repository}/${link})`;
 const changelog = join(env.RUNNER_TEMP, 'release-notes.md');
-writeFileSync(changelog, `${heading}\n\n${changes.join('\n')}\n`);
+writeFileSync(changelog, `${heading}\n\n${changes.join('\n\n')}\n`);
 appendFileSync(env.GITHUB_OUTPUT, `changelog=${changelog}\n`);

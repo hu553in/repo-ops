@@ -15,6 +15,9 @@ outputs:
 runs:
   using: composite
   steps:
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: git-cliff@2.14.2
     - name: Generate release notes
       id: release-notes
       shell: bash

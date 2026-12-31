@@ -77,6 +77,8 @@ test('renders only the commit subject and link for breaking commits', t => {
     [
       '## [2.0.0](https://github.com/owner/project/compare/v1.0.0...v2.0.0)',
       '',
+      '### Features',
+      '',
       `- \`feat!: update endpoint\` ([${short}](https://github.com/owner/project/commit/${tip}))`,
       '',
     ].join('\n')
@@ -97,11 +99,45 @@ test('a prerelease includes both merge parents and skips only the final bump', t
   git('update-ref', 'HEAD', tip);
   git('tag', tag);
   const notes = generate({ INPUT_TAG: tag });
+  assert.deepEqual(notes.match(/^### .+$/gmu), [
+    '### Bug Fixes',
+    '### Documentation',
+    '### Miscellaneous Tasks',
+    '### Other (unconventional)',
+  ]);
   const shas = [...notes.matchAll(/\/commit\/([a-f0-9]+)/gu)].map(match => match[1]);
   assert.deepEqual(shas.toSorted(), [prior, docs, side, fix, merge].toSorted());
   assert.ok(notes.includes('/compare/v1.0.0...v1.1.0-rc.1)'));
   assert.ok(!notes.includes('BREAKING CHANGE'));
   assert.ok(notes.includes('- `` fix: `[test](url)` `` ('));
+});
+
+test('keeps skipped and subjectless commits in Git order under Other (unconventional)', t => {
+  const { git, commit, first, generate } = repository(t);
+  const feature = commit('feat: add option', first);
+  const empty = commit('', feature);
+  const skipped = commit('chore(release): prepare for v1.1.0', empty);
+  git('update-ref', 'HEAD', skipped);
+  git('tag', 'v1.1.0');
+  const featureShort = git('rev-parse', '--short', feature);
+  const emptyShort = git('rev-parse', '--short', empty);
+  const skippedShort = git('rev-parse', '--short', skipped);
+  assert.equal(
+    generate({ INPUT_TAG: 'v1.1.0' }),
+    [
+      '## [1.1.0](https://github.com/owner/project/compare/v1.0.0...v1.1.0)',
+      '',
+      '### Features',
+      '',
+      `- \`feat: add option\` ([${featureShort}](https://github.com/owner/project/commit/${feature}))`,
+      '',
+      '### Other (unconventional)',
+      '',
+      `- \`chore(release): prepare for v1.1.0\` ([${skippedShort}](https://github.com/owner/project/commit/${skipped}))`,
+      `- [${emptyShort}](https://github.com/owner/project/commit/${empty})`,
+      '',
+    ].join('\n')
+  );
 });
 
 test('rejects invalid and misplaced tags and releases without changes', t => {

@@ -59,13 +59,15 @@ Workflows can reuse these composite actions:
   optional `cask` enables the release check described above and requires Homebrew with the tap
   installed. Both actions require a `token` with **Contents** and **Pull requests** write access to
   `hu553in/homebrew-tap`.
-- `hu553in/repo-ops/.github/actions/release-notes@main` uses Git and Node.js to list commit subjects
-  and links since the previous reachable version tag, including merges. It ignores floating tags
-  like `v1` and skips a final commit whose entire message is `chore(release): <tag>`. The first
-  release includes the full history. Check out the release tag with `fetch-depth: 0`. The optional
-  `tag` input defaults to `github.ref_name` on tag runs. The action fails if the supplied tag is not
-  a `v`-prefixed semantic version at `HEAD` or no changes remain. Pass the `changelog` output, the
-  path to `release-notes.md`, to `softprops/action-gh-release` as `body_path`.
+- `hu553in/repo-ops/.github/actions/release-notes@main` lists commit subjects and links since the
+  previous reachable version tag, including merges. It installs `git-cliff` and uses its built-in
+  `unconventional` preset to group the commits. Commits the preset skips appear under
+  `Other (unconventional)`. The action ignores floating tags like `v1` and skips a final commit
+  whose entire message is `chore(release): <tag>`. The first release includes the full history.
+  Check out the release tag with `fetch-depth: 0`. The optional `tag` input defaults to
+  `github.ref_name` on tag runs. The action fails if the supplied tag is not a `v`-prefixed semantic
+  version at `HEAD` or no changes remain. Pass the `changelog` output, the path to
+  `release-notes.md`, to `softprops/action-gh-release` as `body_path`.
 - `hu553in/repo-ops/.github/actions/scan-docker@main` requires `image-ref` and runs a blocking Trivy
   vulnerability scan (`HIGH,CRITICAL`, `--ignore-unfixed`) using the caller's Trivy configuration.
 - `hu553in/repo-ops/.github/actions/setup-tools@main` downloads and SHA-256 verifies pinned static
@@ -132,7 +134,8 @@ settings on the next config script run.
 
 ## Development
 
-Requires Make, Git, Node.js, Bun, `jq`, `lefthook`, `actionlint`, `cog`, `shfmt`, and `shellcheck`.
+Requires Make, Git, Node.js, Bun, `git-cliff` 2.14.2, `jq`, `lefthook`, `actionlint`, `cog`,
+`shfmt`, and `shellcheck`.
 
 ```bash
 lefthook install
