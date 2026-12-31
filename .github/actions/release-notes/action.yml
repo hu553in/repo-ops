@@ -1,11 +1,9 @@
 name: Generate release notes
-description: Generate release notes with the Conventional Commits preset
+description: List commits since the previous release tag
 
 inputs:
   tag:
-    description:
-      Expected release tag to validate against generated notes (defaults to github.ref_name on tag
-      runs)
+    description: Expected release tag at HEAD (defaults to github.ref_name on tag runs)
     required: false
     default: ''
 
@@ -17,14 +15,9 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: oven-sh/setup-bun@v2
-      with:
-        bun-version-file: ${{ github.action_path }}/package.json
-    - shell: bash
-      run: bun ci --ignore-scripts --cwd "$GITHUB_ACTION_PATH"
     - name: Generate release notes
       id: release-notes
       shell: bash
       env:
         INPUT_TAG: ${{ inputs.tag }}
-      run: bash "$GITHUB_ACTION_PATH/release-notes.sh"
+      run: node "$GITHUB_ACTION_PATH/release-notes.mjs"

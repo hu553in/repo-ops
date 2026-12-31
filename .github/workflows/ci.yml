@@ -28,7 +28,10 @@ jobs:
           tag: v0.0.0-ci
       - env:
           CHANGELOG: ${{ steps.release-notes.outputs.changelog }}
-        run: grep --fixed-strings --quiet '## [0.0.0-ci](' "$CHANGELOG"
+        run: grep --fixed-strings --quiet "/commit/$GITHUB_SHA)" "$CHANGELOG"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
       - uses: ./.github/actions/setup-tools
         with:
           clang-format: 'true'

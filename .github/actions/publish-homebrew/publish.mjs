@@ -29,10 +29,15 @@ function readProposal(file) {
   const path = `${casks ? 'Casks' : 'Formula'}/${name}.rb`;
   const arch = casks && title.match(/ \((arm|intel) only\)$/u)?.[1];
   const branchName = `bump-${name}-${version.replaceAll(/[,:]/gu, '-')}${arch ? `-${arch}-only` : ''}`;
-  return { base, branchName, title, body, path, text: files[name], version };
+  return { base, branchName, name, arch, body, path, text: files[name], version };
 }
 
-async function commitUpdate(github, expectedHeadOid, { branchName, title, path, text }) {
+function updateTitle({ name, version, arch }, added) {
+  const action = added ? `feat: add ${name}` : `chore: bump ${name} to`;
+  return `${action} ${version}${arch ? ` (${arch} only)` : ''}`;
+}
+
+async function commitUpdate(github, { main, title }, { branchName, path, text }) {
   const contents = Buffer.from(text).toString('base64');
   const { createCommitOnBranch } = await github.graphql(
     `mutation($input: CreateCommitOnBranchInput!) {
@@ -41,7 +46,7 @@ async function commitUpdate(github, expectedHeadOid, { branchName, title, path, 
     {
       input: {
         branch: { repositoryNameWithOwner, branchName },
-        expectedHeadOid,
+        expectedHeadOid: main,
         message: { headline: title },
         fileChanges: { additions: [{ path, contents }] },
       },
@@ -50,7 +55,8 @@ async function commitUpdate(github, expectedHeadOid, { branchName, title, path, 
   return createCommitOnBranch.commit;
 }
 
-async function readBranchState(github, { base, branchName, path, text }, open) {
+async function readBranchState(github, proposal, open) {
+  const { base, branchName, path, text } = proposal;
   const ref = `refs/heads/${branchName}`;
   const { repository } = await github.graphql(
     `query($repo: String!, $owner: String!, $ref: String!, $current: String!, $proposed: String!) {
@@ -86,14 +92,17 @@ async function readBranchState(github, { base, branchName, path, text }, open) {
       ) {
         throw new Error(`Unexpected changes on ${branchName}`);
       }
-      if (!merged && (open || !stale)) return { commit: head.oid };
+      if (!merged && (open || !stale)) {
+        return { commit: head.oid, title: updateTitle(proposal, data.files[0].status === 'added') };
+      }
     }
   }
   if (merged) return { merged: true };
   if (stale) {
     throw new Error(`Stale Homebrew proposal for ${path}. Rerun against the latest main.`);
   }
-  return { main, head: head?.oid, needsRef: head?.oid !== main };
+  const title = updateTitle(proposal, !repository.current);
+  return { main, head: head?.oid, needsRef: head?.oid !== main, title };
 }
 
 async function ensureCommit(github, proposal, open) {
@@ -113,26 +122,26 @@ async function ensureCommit(github, proposal, open) {
       if (state.needsRef) throw error;
     }
   }
-  if (state.merged || state.commit) return state.commit;
+  if (state.merged || state.commit) return state;
 
   let commit;
   try {
-    commit = await commitUpdate(github, state.main, proposal);
+    commit = await commitUpdate(github, state, proposal);
   } catch (error) {
     const observed = await readBranchState(github, proposal, open);
     if (!observed.merged && !observed.commit) throw error;
-    return observed.commit;
+    return observed;
   }
   if (!commit?.oid || !commit.signature?.isValid) {
     throw new Error(`GitHub did not verify the commit on ${branchName}`);
   }
-  return commit.oid;
+  return { commit: commit.oid, title: state.title };
 }
 
 async function openBump(github, pulls, proposal) {
-  const { branchName, title, body } = proposal;
+  const { branchName, body } = proposal;
   const open = pulls.has(branchName);
-  const oid = await ensureCommit(github, proposal, open);
+  const { commit: oid, title } = await ensureCommit(github, proposal, open);
   if (!oid || open) return;
 
   let pull;

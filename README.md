@@ -54,15 +54,18 @@ Workflows can reuse these composite actions:
   `Dockerfile`) and `context` (default: `.`).
 - `hu553in/repo-ops/.github/actions/publish-homebrew@main` reads `brew bump --write-pr-to` proposals
   from `directory`, opens pull requests with GitHub-signed commits, and assigns open `bump-*` pull
-  requests to the tap owner. The optional `cask` enables the release check described above and
-  requires Homebrew with the tap installed. Both actions require a `token` with **Contents** and
-  **Pull requests** write access to `hu553in/homebrew-tap`.
-- `hu553in/repo-ops/.github/actions/release-notes@main` installs dependencies with Bun (pinned in
-  `.github/actions/release-notes/package.json`) and generates release notes with Conventional
-  Changelog's `conventionalcommits` preset. Check out the release tag with `fetch-depth: 0`, then
-  pass its `changelog` output to `softprops/action-gh-release` `body_path`. Optional input: `tag`
-  (defaults to `github.ref_name` on tag runs). The action fails if the generator returns empty
-  notes, or if `tag` is not a semver tag or does not match the first heading of the generated notes.
+  requests to the tap owner. The commit and pull request share a title such as
+  `feat: add garrote v0.1.0` for a new file or `chore: bump gitidk to 0.1.1` for an update. The
+  optional `cask` enables the release check described above and requires Homebrew with the tap
+  installed. Both actions require a `token` with **Contents** and **Pull requests** write access to
+  `hu553in/homebrew-tap`.
+- `hu553in/repo-ops/.github/actions/release-notes@main` uses Git and Node.js to list commit subjects
+  and links since the previous reachable version tag, including merges. It ignores floating tags
+  like `v1` and skips a final commit whose entire message is `chore(release): <tag>`. The first
+  release includes the full history. Check out the release tag with `fetch-depth: 0`. The optional
+  `tag` input defaults to `github.ref_name` on tag runs. The action fails if the supplied tag is not
+  a `v`-prefixed semantic version at `HEAD` or no changes remain. Pass the `changelog` output, the
+  path to `release-notes.md`, to `softprops/action-gh-release` as `body_path`.
 - `hu553in/repo-ops/.github/actions/scan-docker@main` requires `image-ref` and runs a blocking Trivy
   vulnerability scan (`HIGH,CRITICAL`, `--ignore-unfixed`) using the caller's Trivy configuration.
 - `hu553in/repo-ops/.github/actions/setup-tools@main` downloads and SHA-256 verifies pinned static
@@ -129,7 +132,7 @@ settings on the next config script run.
 
 ## Development
 
-Requires Make, Bun, `jq`, `lefthook`, `actionlint`, `cog`, `shfmt`, and `shellcheck`.
+Requires Make, Git, Node.js, Bun, `jq`, `lefthook`, `actionlint`, `cog`, `shfmt`, and `shellcheck`.
 
 ```bash
 lefthook install
@@ -137,7 +140,7 @@ make check
 ```
 
 Run `make check-fix` to apply supported fixes before the full check. Use `make check-static` or
-`make check-static-fix` to skip action schema validation and the release notes dependency audit.
+`make check-static-fix` to skip action schema validation and the release notes and Homebrew tests.
 
 ## License
 

@@ -25,10 +25,6 @@ check-config:
 check-actions:
 	printf '%s\0' .github/actions/*/action.yml | xargs -0 -n 1 bunx --minimum-release-age 3d --package @action-validator/cli action-validator
 
-.PHONY: check-vulns
-check-vulns:
-	cd .github/actions/release-notes && bun audit --prod --audit-level=high
-
 .PHONY: check-static
 check-static: lint check-config
 	lefthook validate
@@ -39,7 +35,8 @@ check-static-fix: lint-fix
 	$(MAKE) check-static
 
 .PHONY: check
-check: check-static check-actions check-vulns
+check: check-static check-actions
+	node --test
 
 .PHONY: check-fix
 check-fix: lint-fix
