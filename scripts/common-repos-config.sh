@@ -377,6 +377,7 @@ user_id="$(github_api user --jq .id)"
 
 repos="$(repo_list)"
 
+shopt -s nocasematch
 while read -r repo; do
   [[ -z "$repo" ]] && continue
 

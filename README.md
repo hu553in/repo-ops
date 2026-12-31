@@ -22,9 +22,9 @@ Docker image. Calling workflows invoke it directly from `main`.
 The `publish` job builds the image locally first, runs `verify-docker` with `prune-cache: 'false'`
 so BuildKit retains the scanned layers, and pushes to GHCR only after smoke tests and the Trivy scan
 pass. After pushing, it pulls the pushed digest and verifies that its layers match the verified
-local build before tagging `latest` or attesting. On the default branch it tags `latest` to the
-pushed digest with `docker buildx imagetools create` without rebuilding. Set `attest: false` for
-private repositories where GitHub artifact attestations are unavailable.
+local build before tagging `latest` or attesting. It promotes the digest to `latest` only if the
+commit is still the default branch head. Set `attest: false` for private repositories where GitHub
+artifact attestations are unavailable.
 
 SHA tags identify the source commit and may be replaced by rerunning a build. Pin the image digest
 (`@sha256:...`) for an immutable deployment.
@@ -43,15 +43,20 @@ Keep `concurrency` in the calling workflow so reusable workflows do not cancel t
 
 Workflows can reuse these composite actions:
 
+- `hu553in/repo-ops/.github/actions/branch-head@main` returns the current `sha` of the workflow
+  branch. Compare it with `github.sha` before updating shared outputs.
 - `hu553in/repo-ops/.github/actions/bump-homebrew-cask@main` requires `cask` (for example
-  `hu553in/tap/no-sleep`) and `token`. It prepares the cask update and calls `publish-homebrew`.
+  `hu553in/tap/no-sleep`) and `token`. It prepares the cask update and calls `publish-homebrew`. For
+  `vX.Y.Z` tags, it rejects proposals older than the release. If Homebrew skips an outdated cask,
+  the tap must have an open pull request for that version or a newer one.
 - `hu553in/repo-ops/.github/actions/lint-docker@main` runs Hadolint (ignoring `DL3008`, failing on
   warnings) and BuildKit Dockerfile checks (`call: check`). Optional inputs: `file` (default:
   `Dockerfile`) and `context` (default: `.`).
 - `hu553in/repo-ops/.github/actions/publish-homebrew@main` reads `brew bump --write-pr-to` proposals
   from `directory`, opens pull requests with GitHub-signed commits, and assigns open `bump-*` pull
-  requests to the tap owner. Both Homebrew actions require a `token` with **Contents** and **Pull
-  requests** write access to `hu553in/homebrew-tap`.
+  requests to the tap owner. The optional `cask` enables the release check described above and
+  requires Homebrew with the tap installed. Both actions require a `token` with **Contents** and
+  **Pull requests** write access to `hu553in/homebrew-tap`.
 - `hu553in/repo-ops/.github/actions/release-notes@main` installs dependencies with Bun (pinned in
   `.github/actions/release-notes/package.json`) and generates release notes with Conventional
   Changelog's `conventionalcommits` preset. Check out the release tag with `fetch-depth: 0`, then

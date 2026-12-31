@@ -23,4 +23,5 @@ runs:
     - uses: hu553in/repo-ops/.github/actions/publish-homebrew@main
       with:
         directory: ${{ steps.prepare.outputs.directory }}
+        cask: ${{ inputs.cask }}
         token: ${{ inputs.token }}

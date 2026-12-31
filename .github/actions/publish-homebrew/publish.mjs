@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -28,7 +29,7 @@ function readProposal(file) {
   const path = `${casks ? 'Casks' : 'Formula'}/${name}.rb`;
   const arch = casks && title.match(/ \((arm|intel) only\)$/u)?.[1];
   const branchName = `bump-${name}-${version.replaceAll(/[,:]/gu, '-')}${arch ? `-${arch}-only` : ''}`;
-  return { base, branchName, title, body, path, text: files[name] };
+  return { base, branchName, title, body, path, text: files[name], version };
 }
 
 async function commitUpdate(github, expectedHeadOid, { branchName, title, path, text }) {
@@ -65,6 +66,7 @@ async function readBranchState(github, { base, branchName, path, text }, open) {
   const merged = repository.current?.text === text;
   const main = repository.main.target.oid;
   const head = repository.head?.target;
+  const stale = base !== undefined && base !== main;
   if (head && head.oid !== main && (open || !merged)) {
     const { data } = await github.rest.repos.compareCommitsWithBasehead({
       ...tap,
@@ -84,11 +86,11 @@ async function readBranchState(github, { base, branchName, path, text }, open) {
       ) {
         throw new Error(`Unexpected changes on ${branchName}`);
       }
-      if (!merged) return { commit: head.oid };
+      if (!merged && (open || !stale)) return { commit: head.oid };
     }
   }
   if (merged) return { merged: true };
-  if (base !== undefined && base !== main) {
+  if (stale) {
     throw new Error(`Stale Homebrew proposal for ${path}. Rerun against the latest main.`);
   }
   return { main, head: head?.oid, needsRef: head?.oid !== main };
@@ -164,15 +166,53 @@ async function listPulls(github) {
   return pulls;
 }
 
-export async function publish(github, core, directory) {
+function coversRelease(version, release) {
+  return (
+    /^\d+\.\d+\.\d+$/u.test(version) && version.localeCompare(release, 'en', { numeric: true }) >= 0
+  );
+}
+
+function checkSkippedCask(cask, release, pulls) {
+  const info = execFileSync('brew', ['info', '--cask', '--json=v2', cask], { encoding: 'utf8' });
+  if (coversRelease(JSON.parse(info).casks[0].version, release)) return;
+
+  const prefix = `bump-${basename(cask)}-`;
+  for (const branch of pulls.keys()) {
+    if (branch.startsWith(prefix) && coversRelease(branch.slice(prefix.length), release)) return;
+  }
+  throw new Error(`Missing Homebrew update for ${cask} v${release} or newer`);
+}
+
+export async function publish(github, core, directory, cask) {
   const pulls = await listPulls(github);
-  const files = readdirSync(directory, { recursive: true }).filter(file => file.endsWith('.json'));
+  const release = cask && process.env.GITHUB_REF?.match(/^refs\/tags\/v(\d+\.\d+\.\d+)$/u)?.[1];
+  const caskName = release && basename(cask);
+  const caskPath = release && `Casks/${caskName}.rb`;
+  let invalidCask = false;
+  const proposals = [];
+  for (const file of readdirSync(directory, { recursive: true })) {
+    if (!file.endsWith('.json')) continue;
+    try {
+      proposals.push({ file, ...readProposal(join(directory, file)) });
+    } catch (error) {
+      if (basename(file, '.json') === caskName) invalidCask = true;
+      core.setFailed(`${file}: ${error.message}`);
+    }
+  }
+
+  if (release && !invalidCask && !proposals.some(proposal => proposal.path === caskPath)) {
+    checkSkippedCask(cask, release, pulls);
+  }
+
   await Promise.all(
-    files.map(async file => {
+    proposals.map(async proposal => {
       try {
-        await openBump(github, pulls, readProposal(join(directory, file)));
+        if (proposal.path === caskPath && !coversRelease(proposal.version, release)) {
+          throw new Error(`Proposed ${proposal.version} is behind v${release}`);
+        }
+        await openBump(github, pulls, proposal);
       } catch (error) {
-        core.setFailed(`${file}: ${error.message}`);
+        core.setFailed(`${proposal.file}: ${error.message}`);
       }
     })
   );

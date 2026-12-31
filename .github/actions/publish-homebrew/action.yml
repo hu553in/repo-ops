@@ -5,6 +5,9 @@ inputs:
   directory:
     description: Existing directory containing brew bump --write-pr-to proposals
     required: true
+  cask:
+    description: Fully qualified cask to check against the release tag
+    required: false
   token:
     description: GitHub token with contents and pull requests write access to hu553in/homebrew-tap
     required: true
@@ -16,8 +19,9 @@ runs:
       env:
         PUBLISH_SCRIPT: ${{ github.action_path }}/publish.mjs
         PROPOSALS: ${{ inputs.directory }}
+        CASK: ${{ inputs.cask }}
       with:
         github-token: ${{ inputs.token }}
         script: |
           const { publish } = await import(process.env.PUBLISH_SCRIPT);
-          await publish(github, core, process.env.PROPOSALS);
+          await publish(github, core, process.env.PROPOSALS, process.env.CASK);

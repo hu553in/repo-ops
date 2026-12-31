@@ -1,0 +1,18 @@
+name: Read branch head
+description: Look up the current commit of the workflow branch
+
+outputs:
+  sha:
+    description: Current branch SHA
+    value: ${{ steps.head.outputs.sha }}
+
+runs:
+  using: composite
+  steps:
+    - id: head
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" | jq -er '.object.sha')"
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"
