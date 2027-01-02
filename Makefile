@@ -2,20 +2,18 @@
 
 SHELL := /bin/bash -euo pipefail
 
-SHELL_FILES := $(wildcard scripts/*.sh .github/actions/*/*.sh)
-
 .PHONY: lint
 lint:
 	bun fmt --check
 	bun lint --max-warnings 0
-	shfmt -d $(SHELL_FILES)
-	shellcheck $(SHELL_FILES)
+	shfmt -d .
+	shfmt -f=0 . | xargs -0 -r shellcheck --
 
 .PHONY: lint-fix
 lint-fix:
 	bun lint --max-warnings 0 --fix
 	bun fmt
-	shfmt -w $(SHELL_FILES)
+	shfmt -w .
 
 .PHONY: check-config
 check-config:
@@ -23,7 +21,7 @@ check-config:
 
 .PHONY: check-actions
 check-actions:
-	printf '%s\0' .github/actions/*/action.yml | xargs -0 -n 1 bunx --minimum-release-age 3d --package @action-validator/cli action-validator
+	action-validator .github/actions/*/action.yml
 
 .PHONY: check-static
 check-static: lint check-config

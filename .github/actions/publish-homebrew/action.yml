@@ -8,6 +8,7 @@ inputs:
   cask:
     description: Fully qualified cask to check against the release tag
     required: false
+    default: ''
   token:
     description: GitHub token with contents and pull requests write access to hu553in/homebrew-tap
     required: true

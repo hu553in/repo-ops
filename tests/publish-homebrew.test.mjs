@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import test from 'node:test';
 
 import { publish } from '../.github/actions/publish-homebrew/publish.mjs';
@@ -44,3 +44,57 @@ for (const [name, version, title, current, expected] of [
     assert.deepEqual(titles, [expected, expected]);
   });
 }
+
+function openPullGithub(branch) {
+  return {
+    paginate: () => [
+      {
+        assignees: [{ login: 'hu553in' }],
+        head: { repo: { full_name: 'hu553in/homebrew-tap' }, ref: branch },
+      },
+    ],
+    rest: { pulls: { list: () => {} } },
+  };
+}
+
+test('skipped arch-only cask accepts matching open bump PR and rejects older ones', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'proposals-'));
+  const binDir = mkdtempSync(join(tmpdir(), 'fake-brew-'));
+  const prevPath = process.env.PATH;
+  const prevRef = process.env.GITHUB_REF;
+  t.after(() => {
+    process.env.PATH = prevPath;
+    if (prevRef === undefined) delete process.env.GITHUB_REF;
+    else process.env.GITHUB_REF = prevRef;
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(binDir, { recursive: true, force: true });
+  });
+
+  const fakeBrew = join(binDir, 'brew');
+  writeFileSync(fakeBrew, '#!/bin/sh\nprintf \'{"casks":[{"version":"0.1.1"}]}\'\n');
+  chmodSync(fakeBrew, 0o755);
+  process.env.PATH = `${binDir}${delimiter}${prevPath ?? ''}`;
+  process.env.GITHUB_REF = 'refs/tags/v0.1.2';
+
+  await publish(
+    openPullGithub('bump-gitidk-0.1.2-arm-only'),
+    { setFailed: assert.fail },
+    directory,
+    'hu553in/tap/gitidk'
+  );
+  await publish(
+    openPullGithub('bump-gitidk-0.1.3-intel-only'),
+    { setFailed: assert.fail },
+    directory,
+    'hu553in/tap/gitidk'
+  );
+  await assert.rejects(
+    publish(
+      openPullGithub('bump-gitidk-0.1.1-arm-only'),
+      { setFailed: assert.fail },
+      directory,
+      'hu553in/tap/gitidk'
+    ),
+    /Missing Homebrew update for hu553in\/tap\/gitidk v0\.1\.2 or newer/u
+  );
+});

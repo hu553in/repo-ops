@@ -187,7 +187,9 @@ function checkSkippedCask(cask, release, pulls) {
 
   const prefix = `bump-${basename(cask)}-`;
   for (const branch of pulls.keys()) {
-    if (branch.startsWith(prefix) && coversRelease(branch.slice(prefix.length), release)) return;
+    if (!branch.startsWith(prefix)) continue;
+    const version = branch.slice(prefix.length).replace(/-(?:arm|intel)-only$/u, '');
+    if (coversRelease(version, release)) return;
   }
   throw new Error(`Missing Homebrew update for ${cask} v${release} or newer`);
 }

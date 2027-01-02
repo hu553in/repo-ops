@@ -2,12 +2,20 @@ name: Set up tools
 description: Download and SHA-256 verify pinned static repository check binaries
 
 inputs:
+  action-validator:
+    description: Install pinned action-validator binary
+    required: false
+    default: 'false'
   actionlint:
     description: Install pinned actionlint binary
     required: false
     default: 'true'
   clang-format:
     description: Install pinned clang-format binary
+    required: false
+    default: 'false'
+  clang-tidy:
+    description: Install pinned clang-tidy binary
     required: false
     default: 'false'
   lefthook:
@@ -22,6 +30,14 @@ inputs:
     description: Install pinned shellcheck binary
     required: false
     default: 'true'
+  squawk:
+    description: Install pinned squawk binary
+    required: false
+    default: 'false'
+  trivy:
+    description: Install pinned trivy binary
+    required: false
+    default: 'false'
 
 runs:
   using: composite
@@ -29,9 +45,13 @@ runs:
     - name: Download and verify selected tools
       shell: bash
       env:
+        INPUT_ACTION_VALIDATOR: ${{ inputs.action-validator }}
         INPUT_ACTIONLINT: ${{ inputs.actionlint }}
         INPUT_CLANG_FORMAT: ${{ inputs.clang-format }}
+        INPUT_CLANG_TIDY: ${{ inputs.clang-tidy }}
         INPUT_LEFTHOOK: ${{ inputs.lefthook }}
         INPUT_SHFMT: ${{ inputs.shfmt }}
         INPUT_SHELLCHECK: ${{ inputs.shellcheck }}
+        INPUT_SQUAWK: ${{ inputs.squawk }}
+        INPUT_TRIVY: ${{ inputs.trivy }}
       run: bash "$GITHUB_ACTION_PATH/setup-tools.sh"

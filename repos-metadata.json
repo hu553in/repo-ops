@@ -98,23 +98,6 @@
       "typescript"
     ]
   },
-  "grooming-studio": {
-    "description": "React/Vite website for a pet grooming studio in Omsk",
-    "homepage": "https://grooming-studio-hu553in.vercel.app",
-    "topics": [
-      "bun",
-      "business",
-      "grooming",
-      "landing-page",
-      "pets",
-      "react",
-      "static-site",
-      "typescript",
-      "vercel",
-      "vite",
-      "website"
-    ]
-  },
   "homebrew-tap": {
     "description": "Personal Homebrew tap for casks and formulas",
     "homepage": null,
